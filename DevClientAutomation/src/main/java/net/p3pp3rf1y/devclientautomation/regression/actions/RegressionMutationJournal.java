@@ -28,10 +28,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
+import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
 import net.p3pp3rf1y.sophisticatedstorage.Config;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankBlockEntity;
+import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.IMovingStorageEntity;
 
 import javax.annotation.Nullable;
 
@@ -42,6 +44,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,6 +71,8 @@ public final class RegressionMutationJournal {
 	private final String runId;
 	private final Map<String, CompoundTag> blocks = new LinkedHashMap<>();
 	private final Map<String, CompoundTag> entities = new LinkedHashMap<>();
+	private final Set<UUID> createdStorageIds = new LinkedHashSet<>();
+	private final Map<UUID, CompoundTag> pendingStorageSpawns = new LinkedHashMap<>();
 	private final Map<String, CompoundTag> gameRules = new LinkedHashMap<>();
 	private final Map<UUID, CompoundTag> createdTankGroups = new LinkedHashMap<>();
 	// ConfigValue.set only changes this process; normal cleanup restores it and a restart reloads the file value.
@@ -305,6 +310,34 @@ public final class RegressionMutationJournal {
 		recordEntity(entity, null);
 	}
 
+	public UUID createStorageIdentity() {
+		UUID id = UUID.randomUUID();
+		createdStorageIds.add(id);
+		try {
+			persist();
+		} catch (RuntimeException e) {
+			createdStorageIds.remove(id);
+			throw e;
+		}
+		return id;
+	}
+
+	public void recordPendingStorageSpawn(ServerLevel level, ResourceLocation type, UUID storageId) {
+		if (!createdStorageIds.contains(storageId))
+			throw new IllegalStateException("Placement input is not owned by this fixture: " + storageId);
+		CompoundTag entry = new CompoundTag();
+		entry.putString(DIMENSION_TAG, level.dimension().location().toString());
+		entry.putString("type", type.toString());
+		entry.putUUID("storageId", storageId);
+		pendingStorageSpawns.put(storageId, entry);
+		persist();
+	}
+
+	public void completeStorageSpawn(UUID storageId) {
+		pendingStorageSpawns.remove(storageId);
+		persist();
+	}
+
 	/** Records death-respawn rules before a regression changes them so every terminal cleanup path restores them. */
 	public void recordDeathRespawnRules(ServerLevel level) {
 		String key = level.dimension().location().toString();
@@ -427,6 +460,23 @@ public final class RegressionMutationJournal {
 	}
 
 	private void restoreEntities(ServerPlayer player, List<String> failures) {
+		for (CompoundTag spawn : new ArrayList<>(pendingStorageSpawns.values())) {
+			try {
+				UUID storageId = spawn.getUUID("storageId");
+				if (!createdStorageIds.contains(storageId))
+					throw new IllegalStateException("Unproven delayed storage spawn: " + storageId);
+				ServerLevel level = level(player, spawn);
+				for (Entity entity : level.getAllEntities()) {
+					if (BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString().equals(spawn.getString("type"))
+							&& entity instanceof IMovingStorageEntity moving
+							&& storageId.equals(moving.getStorageItem().get(ModCoreDataComponents.STORAGE_UUID)))
+						recordCreatedEntity(entity);
+				}
+				completeStorageSpawn(storageId);
+			} catch (RuntimeException e) {
+				failures.add("delayed entity creation: " + e.getMessage());
+			}
+		}
 		List<CompoundTag> entityEntries = new ArrayList<>(entities.values());
 		for (int i = entityEntries.size() - 1; i >= 0; i--) {
 			CompoundTag entry = entityEntries.get(i);
@@ -543,6 +593,11 @@ public final class RegressionMutationJournal {
 				journal.blocks.put(entry.getString(DIMENSION_TAG) + ":" + entry.getLong(POSITION_TAG), entry);
 			}
 			ListTag entityList = root.getList("entities", 10);
+			root.getList("createdStorageIds", 10).forEach(tag -> journal.createdStorageIds.add(((CompoundTag) tag).getUUID("storageId")));
+			root.getList("pendingStorageSpawns", 10).forEach(tag -> {
+				CompoundTag entry = (CompoundTag) tag;
+				journal.pendingStorageSpawns.put(entry.getUUID("storageId"), entry);
+			});
 			for (int i = 0; i < entityList.size(); i++) {
 				CompoundTag entry = entityList.getCompound(i);
 				journal.entities.put(entry.getString(DIMENSION_TAG) + ":" + entry.getUUID(ENTITY_UUID_TAG), entry);
@@ -584,6 +639,16 @@ public final class RegressionMutationJournal {
 		ListTag entityList = new ListTag();
 		entities.values().forEach(entityList::add);
 		root.put("entities", entityList);
+		ListTag storageIds = new ListTag();
+		createdStorageIds.forEach(id -> {
+			CompoundTag entry = new CompoundTag();
+			entry.putUUID("storageId", id);
+			storageIds.add(entry);
+		});
+		root.put("createdStorageIds", storageIds);
+		ListTag pendingSpawns = new ListTag();
+		pendingStorageSpawns.values().forEach(pendingSpawns::add);
+		root.put("pendingStorageSpawns", pendingSpawns);
 		ListTag gameRuleList = new ListTag();
 		gameRules.values().forEach(gameRuleList::add);
 		root.put("gameRules", gameRuleList);

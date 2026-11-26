@@ -29,6 +29,8 @@ class SharedJvmContractTest {
 			assert.controllerLinkLine|1|minecraft:client,sophisticatedstorage
 			assert.controllerSharedGroup|2|minecraft:client,sophisticatedstorage
 			assert.createMountedLinkedStorage|1|minecraft:client,sophisticatedstoragecreateintegration
+			assert.createTank|1|minecraft:client,sophisticatedstoragecreateintegration
+			assert.createTankPartition|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.doubleChest|3|minecraft:client,sophisticatedstorage
 			assert.heldBackpackContents|1|minecraft:client,sophisticatedbackpacks
 			assert.heldBackpackFilter|1|minecraft:client,sophisticatedbackpacks
@@ -54,6 +56,7 @@ class SharedJvmContractTest {
 			assert.movingPresentation|1|minecraft:client,sophisticatedstorageinmotion
 			assert.movingStorageCompatibilityProfile|1|minecraft:client,sophisticatedstorageinmotion
 			assert.movingStorageTierUpgradeRecipe|2|minecraft:client,sophisticatedstorage,sophisticatedstorageinmotion
+			assert.movingTank|1|minecraft:client,sophisticatedstorageinmotion
 			assert.movingUnlinked|1|minecraft:client,sophisticatedstorageinmotion
 			assert.packedDoubleChestDrop|1|minecraft:client,sophisticatedstorage
 			assert.placedBackpackContents|1|minecraft:client,sophisticatedbackpacks
@@ -67,6 +70,8 @@ class SharedJvmContractTest {
 			assert.storageResources|1|minecraft:client,sophisticatedstorage,sophisticatedstorageinmotion
 			assert.storageTierUpgradeRecipe|2|minecraft:client,sophisticatedstorage
 			assert.tank|2|minecraft:client,sophisticatedstorage
+			assert.tankCrafting|1|minecraft:client,sophisticatedstorageinmotion
+			assert.tankMenu|1|minecraft:client,sophisticatedstorage
 			assert.upgradeSlot|1|minecraft:client,sophisticatedcore
 			await.backpackBlock|1|minecraft:client,sophisticatedbackpacks
 			await.itemEntity|1|minecraft:client
@@ -89,10 +94,14 @@ class SharedJvmContractTest {
 			backpack.setStorageSlot|1|minecraft:client,sophisticatedbackpacks
 			backpack.templateCommand|1|minecraft:client,sophisticatedbackpacks
 			backpack.useOnStorage|2|minecraft:client,sophisticatedbackpacks,sophisticatedstorage
+			capability.mountedTankFluid|1|minecraft:client,sophisticatedstoragecreateintegration
 			capability.storageResourceCache|1|minecraft:client,sophisticatedstorage
-			capability.tankFluid|1|minecraft:client,sophisticatedstorage
+			capability.tankFluid|2|minecraft:client,sophisticatedstorage
 			capability.transferStorageResource|1|minecraft:client,sophisticatedstorage,sophisticatedstorageinmotion
+			create.assembleTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			create.disassembleBackpack|1|minecraft:client,sophisticatedbackpackscreateintegration
+			create.disassembleTank|1|minecraft:client,sophisticatedstoragecreateintegration
+			create.rotateTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			diagnostic.screenshot|1|minecraft:client
 			exercise.storage.compressionAutomation|1|minecraft:client,sophisticatedstorage
 			exercise.storage.compressionFront|1|minecraft:client,sophisticatedstorage
@@ -104,16 +113,21 @@ class SharedJvmContractTest {
 			fixture.controller.scanAdjacent|1|minecraft:client
 			fixture.controllerLinkGroups.breakBarrel|1|minecraft:client,sophisticatedstorage
 			fixture.controllerLinkLine.breakFirstBarrel|1|minecraft:client,sophisticatedstorage
+			fixture.create.connectTankInterface|1|minecraft:client,sophisticatedstoragecreateintegration
 			fixture.create.mountBackpack|1|minecraft:client,sophisticatedbackpackscreateintegration
 			fixture.create.mountLinkedStorage|1|minecraft:client,sophisticatedstoragecreateintegration
+			fixture.create.mountTankCart|1|minecraft:client,sophisticatedstoragecreateintegration
+			fixture.create.obstructTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			fixture.create.setMountedBackpackSlot|1|minecraft:client,sophisticatedbackpackscreateintegration
 			fixture.create.setMountedSlot|1|minecraft:client,sophisticatedstoragecreateintegration
+			fixture.create.tankRig|1|minecraft:client,sophisticatedstoragecreateintegration
 			fixture.entity.spawnPig|1|minecraft:client
 			fixture.inventoryInteractionSettings|1|minecraft:client,sophisticatedinventoryinteractions
 			fixture.itemEntity.spawn|1|minecraft:client
 			fixture.linked.replaceRoot|1|minecraft:client,sophisticatedcore
 			fixture.moving.captureNestedLinkedCarrier|1|minecraft:client,sophisticatedstorageinmotion
 			fixture.moving.holdRecoveredInner|1|minecraft:client,sophisticatedstorageinmotion
+			fixture.moving.placement|1|minecraft:client,sophisticatedstorageinmotion
 			fixture.moving.reload|1|minecraft:client,sophisticatedstorageinmotion
 			fixture.moving.restoreDrop|1|minecraft:client,sophisticatedstorageinmotion
 			fixture.moving.setJukeboxDisc|1|minecraft:client,sophisticatedstorageinmotion
@@ -127,6 +141,7 @@ class SharedJvmContractTest {
 			fixture.storage.createLockTool|1|minecraft:client,sophisticatedstorage
 			fixture.storage.dropPacked|1|minecraft:client,sophisticatedstorage
 			fixture.storage.setUpgrade|1|minecraft:client,sophisticatedstorage
+			fixture.tank.item|1|minecraft:client,sophisticatedstorage
 			fixture.tank.recoverDrop|1|minecraft:client,sophisticatedstorage
 			fixture.tank.reload|1|minecraft:client,sophisticatedstorage
 			fixture.tank.spawnExperience|1|minecraft:client,sophisticatedstorage
@@ -170,6 +185,7 @@ class SharedJvmContractTest {
 			player.lethalDamage|1|minecraft:client
 			player.openInventory|1|minecraft:client
 			player.placeHeldBlock|1|minecraft:client
+			player.placeMovingStorage|1|minecraft:client,sophisticatedstorageinmotion
 			player.reset|1|minecraft:client
 			player.selectHotbarSlot|1|minecraft:client
 			player.sendCommand|1|minecraft:client
@@ -178,6 +194,7 @@ class SharedJvmContractTest {
 			player.useControllerLinkTool|1|minecraft:client,sophisticatedstorage
 			player.useHeldItem|1|minecraft:client
 			player.useHeldItemOnTarget|2|minecraft:client
+			player.useMountedTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			player.useMovingStorage|1|minecraft:client,sophisticatedstorageinmotion
 			player.useTankSegment|1|minecraft:client,sophisticatedstorage
 			player.useTargetBlock|1|minecraft:client
@@ -188,6 +205,7 @@ class SharedJvmContractTest {
 			storage.linkBlock|1|minecraft:client,sophisticatedstorage
 			storage.setBlockSlot|2|minecraft:client,sophisticatedstorage
 			world.removeTargetBlock|1|minecraft:client,sophisticatedstorage
+			world.reopen|1|minecraft:client
 			""";
 	private static final String CANONICAL_ACTION_ORDER = """
 			input.chatCommand
@@ -198,7 +216,25 @@ class SharedJvmContractTest {
 			input.dragInventoryInteractionGroup
 			input.inventoryInteractionLayoutControl
 			assert.tank
+			assert.movingTank
+			assert.tankCrafting
+			assert.tankMenu
+			fixture.moving.placement
+			player.placeMovingStorage
+			fixture.tank.item
+			world.reopen
+			fixture.create.tankRig
+			create.assembleTank
+			fixture.create.mountTankCart
+			create.rotateTank
+			create.disassembleTank
+			assert.createTank
+			assert.createTankPartition
 			fixture.storage.dropPacked
+			player.useMountedTank
+			capability.mountedTankFluid
+			fixture.create.connectTankInterface
+			fixture.create.obstructTank
 			player.useTankSegment
 			capability.tankFluid
 			fixture.tank.recoverDrop
@@ -374,6 +410,8 @@ class SharedJvmContractTest {
 			backpack-create-disassembly:cart-disassembly-preserves-iron-backpack-contents,cart-disassembly-preserves-iron-backpack-break-drop
 			storage-menu:place-and-open-barrel-synchronized-menu,placed-linked-block-open-menu-receives-live-slot-delta
 			storage-tanks:drop-packed-column-break-replace,drop-packed-single-retains-ejectable-upgrade,drop-packed-single-only-when-upgrade-needs-packing,drop-packed-linked-secondary-column,native-fluid-action-conformance,top-extension-hard-limit-and-secondary-fluid,middle-break-conserves-visible-shares,lock-rules-through-secondary,stack-dependent-split-drops-whole-group,primary-break-transfers-required-stack-once,packed-secondary-routes-to-one-complete-drop,tier-upgrade-updates-complete-physical-group,controller-discovers-native-primary-once,controller-io-ports-route-fluids-with-directional-restrictions,secondary-opens-native-menu,tank-only-link-shares-primary-capacity,pump-ticks-native-fluid-without-item-rows,non-player-removal-preserves-whole-groups-and-safe-splits,packed-obstruction-and-complete-reconstruction,magnet-collects-xp-through-native-fluid,xp-pump-collects-player-experience,advanced-pump-hand-direction-through-menu,basic-pump-output-through-menu,controller-multiple-tanks-removal-and-reload,every-segment-every-capability-face,different-tier-columns-stay-independent,advanced-pump-world-input-through-menu,filled-top-placement-keeps-lower-upgrades,filled-top-placement-transfers-required-stack,top-placement-keeps-two-upgrade-owners-independent,luminous-fluid-updates-world-light-and-reloads,bottom-placement-joins-upper-fluid-and-upgrades,pump-menu-removal-and-reinsertion-stays-synchronized,gauge-click-transfers-buckets-and-custom-experience-bottles,container-input-output-results-process-stacks-and-quick-move
+			storage-tanks-create:mounted-secondary-lock-is-endpoint-local,mounted-menu-closes-out-of-range,mounted-void-upgrade-respects-simulation,mounted-native-pump-ticks-once-for-the-column,linked-bottom-partial-split-clamps-shared-pool,linked-horizontal-split-keeps-only-original-bottom-endpoint,collision-disassembly-recovers-bottom-upgrades-and-containers,wood-tier-mounted-smoke,copper-tier-mounted-smoke,iron-tier-mounted-smoke,diamond-tier-mounted-smoke,netherite-tier-mounted-smoke,portable-fluid-interface-capability-simulation-and-transfer,mounted-container-ticking-and-disassembly-invalidates-menu,mounted-height-tier-cost-and-lock-survive-reopen,linked-mounted-primary-shares-with-placed-secondary-after-reopen,mounted-fluid-all-segment-menus-and-reopen,whole-height-one,whole-height-two,whole-height-three,whole-height-four,horizontal-x-positive,horizontal-x-negative,horizontal-z-positive,horizontal-z-negative,inverted-x-physical-bottom,inverted-z-physical-bottom,partial-mask-01,partial-mask-02,partial-mask-03,partial-mask-04,partial-mask-05,partial-mask-06,partial-mask-07,partial-mask-08,partial-mask-09,partial-mask-10,partial-mask-11,partial-mask-12,partial-mask-13,partial-mask-14,partial-mask-15,partial-mask-16,partial-mask-17,partial-mask-18,partial-mask-19,partial-mask-20,partial-mask-21,partial-mask-22,partial-mask-23,partial-mask-24,partial-mask-25,partial-mask-26,partial-mask-27,partial-mask-28,partial-mask-29,partial-mask-30,whole-five-column-real-bearing,partial-alternating-bottom-moves-overflow-lost,assembled-world-save-reopen,cart-column-renders-and-opens-after-reload
+			storage-tanks-inmotion:linked-locks-remain-endpoint-local,boat-menu-closes-out-of-range,boat-void-upgrade-respects-simulation,animal-native-pump-has-one-authoritative-store,bucket-fluid-and-lock-server-authority,wood-tier-moving-smoke,copper-tier-moving-smoke,iron-tier-moving-smoke,diamond-tier-moving-smoke,netherite-tier-moving-smoke,boat-four-container-slots-process-through-real-menu,boat-player-placement-consumes-one,minecart-player-placement-consumes-one,boat-dispenser-placement-consumes-one,minecart-dispenser-placement-consumes-one,height-two-prepared-player-items-rejected,height-three-prepared-player-items-rejected,height-four-prepared-player-items-rejected,height-five-prepared-player-items-rejected,height-two-prepared-dispenser-boat-rejected,height-three-prepared-dispenser-cart-rejected,height-four-prepared-dispenser-boat-rejected,height-five-prepared-dispenser-cart-rejected,linked-native-pool-primary-tier-and-recoverable-drop,boat-player-crafting-and-uncrafting-components,minecart-player-crafting-and-uncrafting-components,height-two-player-crafting-rejected,height-three-player-crafting-rejected,height-four-player-crafting-rejected,height-five-player-crafting-rejected,donkey-install-menu-save-drop,mule-install-menu-save-drop,llama-install-menu-save-drop,trader-llama-install-menu-save-drop,height-two-rejected-on-every-animal,height-three-rejected-on-every-animal,height-four-rejected-on-every-animal,height-five-rejected-on-every-animal,boat-native-fluid-menu-and-redeploy,minecart-mutation-real-world-reopen
 			storage-compression:locked-limited-barrel-menu-compacts-and-tracks,bounded-hot-path-profile,fifty-storages-same-tick-profile
 			storage-break-drop-limit:break-full-linked-barrel-preserves-shared-inventory,break-full-linked-chest-preserves-shared-inventory,break-full-linked-double-chest-main-preserves-shared-inventory,break-full-linked-double-chest-other-preserves-shared-inventory,break-full-ordinary-barrel-is-blocked,break-small-ordinary-barrel-succeeds
 			storage-packed-chest-waterlogging:fill-and-drain-first-packed-half,fill-and-drain-other-packed-half
@@ -404,7 +442,7 @@ class SharedJvmContractTest {
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
 
-		assertEquals(168, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(186, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(CANONICAL_ACTION_ORDER.strip(), String.join("\n", registry.all().keySet()));
 	}
@@ -427,7 +465,7 @@ class SharedJvmContractTest {
 				Map.entry("recipeviewer.transferRecipe", "{\"recipeResourceID\":\"minecraft:stick\"}"),
 				Map.entry("assert.storageTierUpgradeRecipe", "{\"form\":\"normal\",\"recipe\":\"shaped\",\"linkage\":\"unlinked\"}"),
 				Map.entry("assert.movingStorageTierUpgradeRecipe", "{\"carrier\":\"boat\",\"recipe\":\"shaped\",\"linkage\":\"unlinked\"}"),
-				Map.entry("fixture.create.mountLinkedStorage", "{\"saveAs\":\"mounted\"}"),
+				Map.entry("fixture.create.mountLinkedStorage", "{\"saveAs\":\"mounted\"}"), Map.entry("fixture.create.mountTankCart", "{\"saveAs\":\"tank\"}"),
 				Map.entry("fixture.create.mountBackpack", "{\"saveAs\":\"mounted\"}"), Map.entry("create.disassembleBackpack", "{\"ref\":\"mounted\"}"),
 				Map.entry("fixture.create.setMountedBackpackSlot", "{\"ref\":\"mounted\",\"item\":\"minecraft:stone\",\"count\":1}"),
 				Map.entry("fixture.create.setMountedSlot", "{\"ref\":\"mounted\",\"item\":\"minecraft:stone\",\"count\":1}"),
@@ -463,13 +501,13 @@ class SharedJvmContractTest {
 		Map<String, List<String>> expectedSuiteTests = suiteTests(CANONICAL_SUITE_TESTS);
 		JsonObject actions = catalog.getAsJsonObject("actions");
 
-		assertEquals(35, suites.size());
-		assertEquals(222, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(37, suites.size());
+		assertEquals(323, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(expectedSuiteTests.keySet().stream().toList(),
 				catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
 		assertEquals(expectedSuiteTests, suiteTests(catalog.getAsJsonObject("suiteTests")));
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), actions.keySet().stream().toList());
-		assertEquals(168, actions.size());
+		assertEquals(186, actions.size());
 		assertCatalogActionMetadata(actions);
 	}
 

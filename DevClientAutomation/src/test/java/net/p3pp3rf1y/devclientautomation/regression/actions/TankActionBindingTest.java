@@ -1,9 +1,12 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
+import com.google.gson.JsonParser;
+import net.p3pp3rf1y.devclientautomation.regression.RegressionActionRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,6 +43,41 @@ class TankActionBindingTest {
 		assertTrue(args.simulate());
 	}
 
+	@Test
+	void optionalCreateTankActionsRejectMalformedArgumentsWithoutLoadingCreate() {
+		RegressionActionRegistry registry = new RegressionActionRegistry();
+		for (String arguments : List.of("{\"saveAs\":\"rig\",\"mask\":32,\"axis\":\"y\"}", "{\"saveAs\":\"rig\",\"mask\":1,\"axis\":\"diagonal\"}",
+				"{\"saveAs\":\"rig\",\"mask\":0,\"axis\":\"y\"}")) {
+			assertThrows(IllegalArgumentException.class,
+					() -> registry.require("fixture.create.tankRig").bind(JsonParser.parseString(arguments).getAsJsonObject(), "rig"));
+		}
+		for (String arguments : List.of("{\"ref\":\"tank\"}", "{\"ref\":\"tank\",\"angle\":45}", "{\"ref\":\"tank\",\"angle\":-90}")) {
+			assertThrows(IllegalArgumentException.class,
+					() -> registry.require("create.rotateTank").bind(JsonParser.parseString(arguments).getAsJsonObject(), "rotation"));
+		}
+		assertThrows(IllegalArgumentException.class, () -> registry.require("assert.createTankPartition")
+				.bind(JsonParser.parseString("{\"ref\":\"tank\",\"phase\":\"unknown\"}").getAsJsonObject(), "partition"));
+		assertThrows(IllegalArgumentException.class, () -> registry.require("capability.mountedTankFluid")
+				.bind(JsonParser.parseString("{\"ref\":\"tank\",\"mode\":\"fill\",\"fluid\":\"minecraft:water\",\"amount\":1}").getAsJsonObject(), "transfer"));
+	}
+
+	@Test
+	void rigAssemblyAndPlacementDeclareDistinctTypedValueFlows() {
+		RegressionActionRegistry registry = new RegressionActionRegistry();
+		RegressionActionInvocation rig = registry.require("fixture.create.tankRig")
+				.bind(JsonParser.parseString("{\"saveAs\":\"rig\",\"mask\":21,\"axis\":\"y\"}").getAsJsonObject(), "rig");
+		RegressionActionInvocation assembly = registry.require("create.assembleTank")
+				.bind(JsonParser.parseString("{\"ref\":\"rig\",\"saveAs\":\"tank\"}").getAsJsonObject(), "assembly");
+		assertInstanceOf(LazyOptionalRegressionAction.class, rig.action());
+		assertEquals(RegressionValueContract.producing("rig", RegressionValueTypes.TANK_RIG), rig.values());
+		assertEquals(RegressionValueContract.consuming("rig", RegressionValueTypes.TANK_RIG)
+				.and(RegressionValueContract.producing("tank", RegressionValueTypes.MOUNTED_TANK)), assembly.values());
+		BoundRegressionAction<?> rejected = RegressionActionTestSupport.bind(new PlaceMovingStorageAction(), "{\"kind\":\"boat\",\"accepted\":false}");
+		assertEquals(RegressionValueContract.EMPTY, rejected.values());
+		assertThrows(IllegalArgumentException.class,
+				() -> RegressionActionTestSupport.bind(new PlaceMovingStorageAction(), "{\"kind\":\"boat\",\"accepted\":false,\"saveAs\":\"tank\"}"));
+	}
+
 	private static Stream<Binding> validBindings() {
 		return Stream.of(new Binding(new ClickTankGaugeAction(), "{}"), new Binding(new SetStorageDropPackedAction(), "{\"enabled\":true}"),
 				new Binding(new SetStorageDropPackedAction(), "{\"enabled\":false}"),
@@ -58,7 +96,10 @@ class TankActionBindingTest {
 	}
 
 	private static Stream<Binding> invalidBindings() {
-		return Stream.of(new Binding(new ClickTankGaugeAction(), "{\"fill\":true}"), new Binding(new AssertTankAction(), "{\"containerSlot\":4}"),
+		return Stream.of(new Binding(new CreateTankItemAction(), "{\"height\":6}"), new Binding(new CreateTankItemAction(), "{\"vehicle\":\"llama\"}"),
+				new Binding(new TankFluidTransferAction(), "{\"moving\":\"tank\",\"offset\":[0,0,0],\"amount\":1}"),
+				new Binding(new AssertTankMenuAction(), "{\"slot\":4,\"item\":\"minecraft:bucket\"}"),
+				new Binding(new ClickTankGaugeAction(), "{\"fill\":true}"), new Binding(new AssertTankAction(), "{\"containerSlot\":4}"),
 				new Binding(new SetStorageDropPackedAction(), "{\"enabled\":\"true\"}"), new Binding(new SetStorageDropPackedAction(), "{\"unknown\":true}"),
 				new Binding(new AssertTankAction(), "{\"droppedPacked\":-1}"), new Binding(new ClickPumpControlAction(), "{\"control\":\"unknown\"}"),
 				new Binding(new ClickPumpControlAction(), "{\"control\":\"world\",\"upgrade\":-1}"),

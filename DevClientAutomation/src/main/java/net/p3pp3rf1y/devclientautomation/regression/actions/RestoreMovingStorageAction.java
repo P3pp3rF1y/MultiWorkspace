@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.IMovingStorageEntity;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageBoat;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageMinecart;
@@ -64,6 +65,8 @@ public final class RestoreMovingStorageAction extends TypedRegressionAction<Rest
 					if (drop.is(ModItems.STORAGE_BOAT.get())) {
 						moving = new StorageBoat(player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 					} else if (drop.is(ModItems.STORAGE_MINECART.get())) {
+						context.journal().recordBlock(player.serverLevel(), pos);
+						player.serverLevel().setBlock(pos, Blocks.RAIL.defaultBlockState(), 3);
 						moving = new StorageMinecart(player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 					} else {
 						throw new IllegalStateException("Expected recovered linked moving carrier in player inventory slot 1");
