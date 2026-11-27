@@ -7,6 +7,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContext;
 import net.p3pp3rf1y.sophisticatedstorage.common.gui.StorageContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.common.gui.MovingStorageContainerMenu;
+import net.p3pp3rf1y.sophisticatedstorageinmotion.common.gui.MovingTankEntityContainerMenu;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
@@ -97,8 +98,10 @@ public final class AwaitMenuAction extends TypedRegressionAction<AwaitMenuAction
 						&& menu.getBackpackContext().getType() == BackpackContext.ContextType.ITEM_BACKPACK && menu.getBlockPosition().isEmpty();
 				case STORAGE_BLOCK ->
 					player.containerMenu instanceof StorageContainerMenu menu && menu.getBlockPosition().filter(context.target()::equals).isPresent();
-				case MOVING -> player.containerMenu instanceof MovingStorageContainerMenu<?> menu && menu.getStorageEntity()
-						.filter(entity -> entity == context.values().require(ref, MovingStorageEntityHandle.class).requireServer(player)).isPresent();
+				case MOVING -> (player.containerMenu instanceof MovingStorageContainerMenu<?> menu && menu.getStorageEntity()
+						.filter(entity -> entity == context.values().require(ref, MovingStorageEntityHandle.class).requireServer(player)).isPresent())
+						|| (player.containerMenu instanceof MovingTankEntityContainerMenu tankMenu && tankMenu.getEntity()
+								.filter(entity -> entity == context.values().require(ref, MovingStorageEntityHandle.class).requireServer(player)).isPresent());
 				default -> false;
 			};
 		}

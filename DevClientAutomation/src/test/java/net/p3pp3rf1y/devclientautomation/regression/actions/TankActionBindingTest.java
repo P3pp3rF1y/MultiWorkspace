@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,9 +19,6 @@ class TankActionBindingTest {
 	@MethodSource("validBindings")
 	void bindAcceptsKnownTankActionArguments(Binding params) {
 		RegressionAction action = new RegressionActionRegistry().require(params.action());
-		if (!params.action().equals("menu.clickStorageSlot")) {
-			assertInstanceOf(LazyOptionalRegressionAction.class, action);
-		}
 		assertNotNull(action.bind(JsonParser.parseString(params.json()).getAsJsonObject(), params.action()));
 	}
 
@@ -39,6 +37,43 @@ class TankActionBindingTest {
 		assertEquals(4, arguments.getAsJsonArray("offset").get(1).getAsInt());
 		assertEquals(0, arguments.get("expected").getAsInt());
 		assertEquals(true, arguments.get("simulate").getAsBoolean());
+	}
+
+	@Test
+	void optionalCreateTankActionsRejectMalformedArgumentsWithoutLoadingCreate() {
+		RegressionActionRegistry registry = new RegressionActionRegistry();
+		for (String arguments : List.of("{\"saveAs\":\"rig\",\"mask\":32,\"axis\":\"y\"}", "{\"saveAs\":\"rig\",\"mask\":1,\"axis\":\"diagonal\"}",
+				"{\"saveAs\":\"rig\",\"mask\":0,\"axis\":\"y\"}")) {
+			assertThrows(IllegalArgumentException.class,
+					() -> registry.require("fixture.create.tankRig").bind(JsonParser.parseString(arguments).getAsJsonObject(), "rig"));
+		}
+		for (String arguments : List.of("{\"ref\":\"tank\"}", "{\"ref\":\"tank\",\"angle\":45}", "{\"ref\":\"tank\",\"angle\":-90}")) {
+			assertThrows(IllegalArgumentException.class,
+					() -> registry.require("create.rotateTank").bind(JsonParser.parseString(arguments).getAsJsonObject(), "rotation"));
+		}
+		assertThrows(IllegalArgumentException.class, () -> registry.require("assert.createTankPartition")
+				.bind(JsonParser.parseString("{\"ref\":\"tank\",\"phase\":\"unknown\"}").getAsJsonObject(), "partition"));
+		assertThrows(IllegalArgumentException.class, () -> registry.require("capability.mountedTankFluid")
+				.bind(JsonParser.parseString("{\"ref\":\"tank\",\"mode\":\"fill\",\"fluid\":\"minecraft:water\",\"amount\":1}").getAsJsonObject(), "transfer"));
+	}
+
+	@Test
+	void rigAssemblyAndPlacementDeclareDistinctTypedValueFlows() {
+		RegressionActionRegistry registry = new RegressionActionRegistry();
+		RegressionActionInvocation rig = registry.require("fixture.create.tankRig")
+				.bind(JsonParser.parseString("{\"saveAs\":\"rig\",\"mask\":21,\"axis\":\"y\"}").getAsJsonObject(), "rig");
+		RegressionActionInvocation assembly = registry.require("create.assembleTank")
+				.bind(JsonParser.parseString("{\"ref\":\"rig\",\"saveAs\":\"tank\"}").getAsJsonObject(), "assembly");
+		RegressionActionInvocation rejected = registry.require("player.placeMovingStorage")
+				.bind(JsonParser.parseString("{\"kind\":\"boat\",\"accepted\":false}").getAsJsonObject(), "placement");
+
+		assertInstanceOf(LazyOptionalRegressionAction.class, rig.action());
+		assertEquals(RegressionValueContract.producing("rig", RegressionValueTypes.TANK_RIG), rig.values());
+		assertEquals(RegressionValueContract.consuming("rig", RegressionValueTypes.TANK_RIG)
+				.and(RegressionValueContract.producing("tank", RegressionValueTypes.MOUNTED_TANK)), assembly.values());
+		assertEquals(RegressionValueContract.EMPTY, rejected.values());
+		assertThrows(IllegalArgumentException.class, () -> registry.require("player.placeMovingStorage")
+				.bind(JsonParser.parseString("{\"kind\":\"boat\",\"accepted\":false,\"saveAs\":\"tank\"}").getAsJsonObject(), "placement"));
 	}
 
 	private static Stream<Binding> validBindings() {
@@ -71,7 +106,10 @@ class TankActionBindingTest {
 				new Binding("capability.tankFluid", "{\"amount\":1,\"simulate\":\"true\"}"), new Binding("assert.tank", "{\"amount\":-1}"),
 				new Binding("assert.tank", "{\"present\":\"false\"}"), new Binding("assert.tank", "{\"droppedFluidType\":1000}"),
 				new Binding("player.useTankSegment", "{\"offset\":[0,1]}"), new Binding("player.useTankSegment", "{\"face\":\"diagonal\"}"),
-				new Binding("player.useTankSegment", "{\"pack\":true}"));
+				new Binding("player.useTankSegment", "{\"pack\":true}"), new Binding("fixture.tank.item", "{\"height\":6}"),
+				new Binding("fixture.tank.item", "{\"vehicle\":\"llama\"}"),
+				new Binding("capability.tankFluid", "{\"moving\":\"tank\",\"offset\":[0,1,0],\"amount\":1}"),
+				new Binding("assert.tankMenu", "{\"slot\":4,\"item\":\"minecraft:bucket\"}"));
 	}
 
 	private record Binding(String action, String json) {

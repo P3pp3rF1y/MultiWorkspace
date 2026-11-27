@@ -12,6 +12,7 @@ import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupManager;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
+import net.p3pp3rf1y.sophisticatedstorage.item.TankBlockItem;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.IMovingStorageEntity;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageBoat;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageMinecart;
@@ -19,6 +20,7 @@ import net.p3pp3rf1y.sophisticatedstorageinmotion.item.MovingStorageItem;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -69,9 +71,10 @@ public final class DestroyMovingStorageAction extends TypedRegressionAction<Dest
 					Entity entity = context.values().require(arguments.ref(), MovingStorageEntityHandle.class).requireServer(player);
 					IMovingStorageEntity moving = (IMovingStorageEntity) entity;
 					LinkedStorageEndpointData endpoint = moving.getStorageItem().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
-					if (endpoint == null) {
-						throw new IllegalStateException("Moving storage has no linked endpoint");
-					}
+					ItemStack originalStorage = moving.getStorageItem().copy();
+					UUID originalId = originalStorage.get(ModCoreDataComponents.STORAGE_UUID);
+					if (endpoint == null && !(originalStorage.getItem() instanceof TankBlockItem))
+						throw RegressionActionFailure.infrastructure("Expected linked storage or a native tank");
 					AABB dropBounds = entity.getBoundingBox().inflate(2);
 					Set<UUID> existingItemEntityIds = level.getEntitiesOfClass(ItemEntity.class, dropBounds).stream().map(Entity::getUUID)
 							.collect(Collectors.toSet());
@@ -101,11 +104,13 @@ public final class DestroyMovingStorageAction extends TypedRegressionAction<Dest
 					List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, entity.getBoundingBox().inflate(2));
 					drops.removeIf(item -> {
 						ItemStack carrier = moving instanceof AbstractChestedHorse ? item.getItem() : MovingStorageItem.getStorageItem(item.getItem());
-						return !endpoint.equals(carrier.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT));
+						return existingItemEntityIds.contains(item.getUUID()) || (endpoint == null
+								? !Objects.equals(originalId, carrier.get(ModCoreDataComponents.STORAGE_UUID))
+								: !endpoint.equals(carrier.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)));
 					});
 					LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(level).manager();
-					boolean member = manager.isEndpointMember(endpoint.groupId(), endpoint.endpointId());
-					if (member != arguments.drops()) {
+					boolean member = endpoint != null && manager.isEndpointMember(endpoint.groupId(), endpoint.endpointId());
+					if (endpoint != null && member != arguments.drops()) {
 						throw new IllegalStateException("Recoverable/nonrecoverable endpoint membership mismatch");
 					}
 					if (!arguments.drops()) {
@@ -119,10 +124,12 @@ public final class DestroyMovingStorageAction extends TypedRegressionAction<Dest
 					}
 					ItemStack drop = drops.getFirst().getItem().copy();
 					ItemStack carrier = moving instanceof AbstractChestedHorse ? drop : MovingStorageItem.getStorageItem(drop);
-					if (!(moving instanceof AbstractChestedHorse)
+					if (endpoint == null && !ItemStack.isSameItemSameComponents(originalStorage, carrier))
+						throw RegressionActionFailure.assertion("Native tank drop lost or duplicated portable components");
+					if (endpoint != null && (!(moving instanceof AbstractChestedHorse)
 							&& (drop.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT) || drop.has(ModCoreDataComponents.STORAGE_UUID))
-							|| carrier.has(ModCoreDataComponents.STORAGE_UUID)
-							|| !endpoint.equals(carrier.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT))) {
+							|| !(carrier.getItem() instanceof TankBlockItem) && carrier.has(ModCoreDataComponents.STORAGE_UUID)
+							|| !endpoint.equals(carrier.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)))) {
 						throw new IllegalStateException("Linked identity was not preserved exclusively on the dropped carrier");
 					}
 					player.getInventory().setItem(1, drop);

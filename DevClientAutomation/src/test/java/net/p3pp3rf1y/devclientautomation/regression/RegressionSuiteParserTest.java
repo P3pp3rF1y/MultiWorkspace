@@ -56,13 +56,13 @@ class RegressionSuiteParserTest {
 			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-filters.json", "backpack-restock.json",
 					"backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json", "inventory-interactions-keybind.json",
 					"inventory-interactions-layout.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json",
-					"storage-tanks.json", "storage-compression.json", "storage-break-drop-limit.json", "vanilla-double-chest-upgrade.json",
-					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
-					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
-					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
-					"linked-storage-fluid-lock.json", "linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json",
-					"jei-recipe-transfer.json"), indexedPaths);
-			assertEquals(34, indexedPaths.size());
+					"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-inmotion.json", "storage-compression.json",
+					"storage-break-drop-limit.json", "vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json",
+					"controller-link.json", "controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json",
+					"linked-storage-resources.json", "linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json",
+					"linked-storage-restart.json", "linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-storage-interoperability.json",
+					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "jei-recipe-transfer.json"), indexedPaths);
+			assertEquals(36, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
 			try (var resources = Files.list(resourceDirectory)) {
@@ -70,7 +70,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(35, physicalJson.size());
+				assertEquals(37, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -115,8 +115,8 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(227, testCount);
-			assertEquals(24, fixtureCount);
+			assertEquals(328, testCount);
+			assertEquals(31, fixtureCount);
 		}
 	}
 
