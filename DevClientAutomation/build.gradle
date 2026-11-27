@@ -101,6 +101,11 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -123,6 +128,16 @@ neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// 1.20.1 lane, but do not put those implementations in this target's compile closure.
+['MountBackpackOnCartAction', 'SetMountedBackpackSlotAction', 'DisassembleCartBackpackAction',
+ 'MountLinkedStorageAction', 'SetMountedStorageSlotAction', 'AssertMountedLinkedStorageAction',
+ 'MountedLinkedStorageHandle', 'MountedChestPosition', 'AssembleCreateTankAction', 'AssertCreateTankAction',
+ 'AssertCreateTankPartitionAction', 'ConnectTankFluidInterfaceAction', 'CreateTankRig', 'DisassembleCreateTankAction',
+  'MountedTankHandle', 'MountTankCartAction', 'ObstructTankDisassemblyAction', 'PrepareCreateTankRigAction', 'RotateCreateTankAction',
+ 'TransferMountedTankFluidAction', 'UseMountedTankAction'].each {
+    sourceSets.main.java.exclude "**/regression/actions/${it}.java"
 }
 
 configurations { regressionResultRuntime }
@@ -148,6 +163,10 @@ dependencies {
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
     compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
     testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation(project(':SophisticatedCore')) { transitive = false }
+    testImplementation(project(':SophisticatedStorage')) { transitive = false }
+    testImplementation(project(':SophisticatedStorageInMotion')) { transitive = false }
+    testImplementation 'org.mockito:mockito-core:5.20.+'
     testRuntimeOnly(project(':SophisticatedCore')) { transitive = false }
     testRuntimeOnly(project(':SophisticatedBackpacks')) { transitive = false }
     testRuntimeOnly(project(':SophisticatedStorage')) { transitive = false }
@@ -160,6 +179,9 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    doFirst {
+        workingDir projectDir
+    }
     testLogging {
         events "passed", "skipped", "failed"
     }

@@ -13,6 +13,7 @@ import net.p3pp3rf1y.sophisticatedstorage.client.gui.TankScreen;
 import net.p3pp3rf1y.sophisticatedstorage.common.gui.StorageContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.client.gui.MovingStorageScreen;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.common.gui.MovingStorageContainerMenu;
+import net.p3pp3rf1y.sophisticatedstorageinmotion.common.gui.MovingTankEntityContainerMenu;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -210,8 +211,12 @@ public final class RegressionExecutionContext {
 			case STORAGE_BLOCK -> (minecraft.gui.screen() instanceof StorageScreen || minecraft.gui.screen() instanceof TankScreen)
 					&& minecraft.player.containerMenu instanceof StorageContainerMenu menu && menu.getBlockPosition().filter(target()::equals).isPresent();
 			case MOVING ->
-				minecraft.gui.screen() instanceof MovingStorageScreen && minecraft.player.containerMenu instanceof MovingStorageContainerMenu<?> menu && menu
-						.getStorageEntity().filter(entity -> entity == values.require(ref, MovingStorageEntityHandle.class).findClient(minecraft)).isPresent();
+				(minecraft.gui.screen() instanceof MovingStorageScreen && minecraft.player.containerMenu instanceof MovingStorageContainerMenu<?> menu
+						&& menu.getStorageEntity().filter(entity -> entity == values.require(ref, MovingStorageEntityHandle.class).findClient(minecraft))
+								.isPresent())
+						|| (minecraft.gui.screen() instanceof TankScreen<?> && minecraft.player.containerMenu instanceof MovingTankEntityContainerMenu tankMenu
+								&& tankMenu.getEntity().filter(entity -> entity == values.require(ref, MovingStorageEntityHandle.class).findClient(minecraft))
+										.isPresent());
 		};
 	}
 

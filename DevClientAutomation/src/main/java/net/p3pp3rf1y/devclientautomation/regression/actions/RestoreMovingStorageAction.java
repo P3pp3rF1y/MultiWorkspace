@@ -1,11 +1,15 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
 import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.IMovingStorageEntity;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageBoat;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageMinecart;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.init.ModItems;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -33,6 +37,7 @@ public final class RestoreMovingStorageAction extends TypedRegressionAction<Rest
 	}
 	private static final class Execution extends TickRegressionActionExecution {
 		private final Arguments arguments;
+		@Nullable
 		private CompletableFuture<Void> future;
 		private Execution(RegressionExecutionContext context, Arguments arguments) {
 			super(context);
@@ -47,18 +52,20 @@ public final class RestoreMovingStorageAction extends TypedRegressionAction<Rest
 						throw new IllegalStateException("Original moving storage is still present");
 					}
 					ItemStack drop = player.getInventory().getItem(1);
-					var pos = context.target().east(arguments.offsetX() - 2);
+					BlockPos pos = context.target().east(arguments.offsetX() - 2);
 					IMovingStorageEntity moving;
 					if (drop.is(ModItems.STORAGE_BOAT.get())) {
 						moving = new StorageBoat(player.level(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 					} else if (drop.is(ModItems.STORAGE_MINECART.get())) {
+						context.journal().recordBlock(player.level(), pos);
+						player.level().setBlock(pos, Blocks.RAIL.defaultBlockState(), 3);
 						moving = new StorageMinecart(player.level(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 					} else {
 						throw new IllegalStateException("Expected recovered linked moving carrier in player inventory slot 1");
 					}
 					moving.getStorageHolder().setStorageItemAndCustomNameFromMovingStorageStack(drop, true);
 					moving.getStorageHolder().onPlace();
-					net.minecraft.world.entity.Entity entity = (net.minecraft.world.entity.Entity) moving;
+					Entity entity = (Entity) moving;
 					context.journal().recordCreatedEntity(entity);
 					if (!player.level().addFreshEntity(entity)) {
 						throw new IllegalStateException("Failed to restore recovered moving storage");
