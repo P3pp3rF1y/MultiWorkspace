@@ -174,7 +174,49 @@ public final class RegressionActionRegistry {
 		register(new DragInventoryInteractionGroupAction());
 		register(new InventoryInteractionLayoutControlAction());
 		register(lazyTankAction("assert.tank", "AssertTankAction"));
+		register(lazyTankAction("assert.movingTank", "AssertMovingTankAction"));
+		register(lazyTankAction("assert.tankCrafting", "AssertTankCraftingAction"));
+		register(lazyTankAction("assert.tankMenu", "AssertTankMenuAction"));
+		register(lazyTankAction("fixture.moving.placement", "PrepareMovingPlacementAction"));
+		register(lazyTankAction("player.placeMovingStorage", "PlaceMovingStorageAction"));
+		register(lazyTankAction("fixture.tank.item", "CreateTankItemAction"));
+		register(lazyTankAction("world.reopen", "ReopenWorldAction"));
+		register(lazyCreateAction("fixture.create.tankRig", "sophisticatedstoragecreateintegration", "PrepareCreateTankRigAction",
+				Set.of("saveAs", "mask", "axis"), Set.of("saveAs", "axis"), Set.of("mask"), Set.of(),
+				args -> RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.TANK_RIG)));
+		register(lazyCreateAction("create.assembleTank", "sophisticatedstoragecreateintegration", "AssembleCreateTankAction", Set.of("ref", "saveAs"),
+				Set.of("ref", "saveAs"), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.TANK_RIG)
+						.and(RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.MOUNTED_TANK))));
+		register(lazyCreateAction("fixture.create.mountTankCart", "sophisticatedstoragecreateintegration", "MountTankCartAction", Set.of("saveAs"),
+				Set.of("saveAs"), Set.of(), Set.of(),
+				args -> RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("create.rotateTank", "sophisticatedstoragecreateintegration", "RotateCreateTankAction", Set.of("ref", "angle", "lift"),
+				Set.of("ref"), Set.of(), Set.of("angle", "lift"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(
+				lazyCreateAction("create.disassembleTank", "sophisticatedstoragecreateintegration", "DisassembleCreateTankAction", Set.of("ref"), Set.of("ref"),
+						Set.of(), Set.of(), args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("assert.createTank", "sophisticatedstoragecreateintegration", "AssertCreateTankAction",
+				Set.of("ref", "segment", "height", "amount", "capacity", "upgrades", "owners", "totalCapacity", "menuAmount"), Set.of("ref"),
+				Set.of("height", "capacity", "owners", "totalCapacity"), Set.of("segment", "amount", "upgrades", "menuAmount"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("assert.createTankPartition", "sophisticatedstoragecreateintegration", "AssertCreateTankPartitionAction",
+				Set.of("ref", "phase", "angle", "lift"), Set.of("ref", "phase"), Set.of(), Set.of("angle", "lift"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
 		register(lazyTankAction("fixture.storage.dropPacked", "SetStorageDropPackedAction"));
+		register(lazyCreateAction("player.useMountedTank", "sophisticatedstoragecreateintegration", "UseMountedTankAction", Set.of("ref", "segment"),
+				Set.of("ref"), Set.of(), Set.of("segment"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("capability.mountedTankFluid", "sophisticatedstoragecreateintegration", "TransferMountedTankFluidAction",
+				Set.of("ref", "mode", "fluid", "amount", "expected", "portable"), Set.of("ref", "mode", "fluid"), Set.of("amount"),
+				Set.of("expected", "portable"), args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("fixture.create.connectTankInterface", "sophisticatedstoragecreateintegration", "ConnectTankFluidInterfaceAction",
+				Set.of("ref"), Set.of("ref"), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("fixture.create.obstructTank", "sophisticatedstoragecreateintegration", "ObstructTankDisassemblyAction", Set.of("ref"),
+				Set.of("ref"), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
 		register(lazyTankAction("player.useTankSegment", "UseTankSegmentAction"));
 		register(lazyTankAction("capability.tankFluid", "TankFluidTransferAction"));
 		register(lazyTankAction("fixture.tank.recoverDrop", "RecoverTankDropAction"));
@@ -374,7 +416,25 @@ public final class RegressionActionRegistry {
 			input.dragInventoryInteractionGroup
 			input.inventoryInteractionLayoutControl
 			assert.tank
+			assert.movingTank
+			assert.tankCrafting
+			assert.tankMenu
+			fixture.moving.placement
+			player.placeMovingStorage
+			fixture.tank.item
+			world.reopen
+			fixture.create.tankRig
+			create.assembleTank
+			fixture.create.mountTankCart
+			create.rotateTank
+			create.disassembleTank
+			assert.createTank
+			assert.createTankPartition
 			fixture.storage.dropPacked
+			player.useMountedTank
+			capability.mountedTankFluid
+			fixture.create.connectTankInterface
+			fixture.create.obstructTank
 			player.useTankSegment
 			capability.tankFluid
 			fixture.tank.recoverDrop
@@ -564,12 +624,24 @@ public final class RegressionActionRegistry {
 
 	private static RegressionAction lazyTankAction(String id, String implementation) {
 		Set<String> dependencies = switch (id) {
-			case "diagnostic.screenshot" -> Set.of("minecraft:client");
+			case "diagnostic.screenshot", "world.reopen" -> Set.of("minecraft:client");
 			case "menu.clickPumpControl" -> Set.of("minecraft:client", "sophisticatedcore");
+			case "assert.movingTank", "fixture.moving.placement", "player.placeMovingStorage" -> Set.of("minecraft:client", "sophisticatedstorageinmotion");
+			case "assert.tankCrafting" -> Set.of("minecraft:client", "sophisticatedstorageinmotion");
 			default -> Set.of("minecraft:client", "sophisticatedstorage");
 		};
-		return new LazyOptionalRegressionAction(id, id.equals("assert.tank") ? "2" : "1", dependencies,
-				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> validateTankArguments(id, args, description));
+		return new LazyOptionalRegressionAction(id, id.equals("assert.tank") || id.equals("capability.tankFluid") ? "2" : "1", dependencies,
+				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> validateTankArguments(id, args, description),
+				args -> switch (id) {
+					case "assert.movingTank" -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOVING_STORAGE);
+					case "capability.tankFluid" -> args.has("moving")
+							? RegressionValueContract.consuming(args.get("moving").getAsString(), RegressionValueTypes.MOVING_STORAGE)
+							: RegressionValueContract.EMPTY;
+					case "player.placeMovingStorage" -> !args.has("accepted") || args.get("accepted").getAsBoolean()
+							? RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.MOVING_STORAGE)
+							: RegressionValueContract.EMPTY;
+					default -> RegressionValueContract.EMPTY;
+				});
 	}
 
 	private static void validateTankArguments(String id, JsonObject args, String description) {
@@ -599,7 +671,7 @@ public final class RegressionActionRegistry {
 			case "player.useTankSegment", "capability.tankFluid" -> {
 				LazyOptionalRegressionAction.requireOnly(args,
 						id.equals("capability.tankFluid")
-								? Set.of("offset", "face", "fluid", "amount", "expected", "drain", "simulate")
+								? Set.of("offset", "face", "fluid", "amount", "expected", "drain", "simulate", "moving", "named")
 								: Set.of("offset", "face"),
 						description);
 				validateOffset(args, description);
@@ -613,9 +685,84 @@ public final class RegressionActionRegistry {
 						throw new IllegalArgumentException("Invalid fluid on " + description);
 					optionalTankBoolean(args, "drain", description);
 					optionalTankBoolean(args, "simulate", description);
+					optionalTankBoolean(args, "named", description);
+					optionalTankString(args, "moving", description);
+					if (args.has("moving"))
+						RegressionValueStore.requireName(args.get("moving").getAsString());
+					if (args.has("moving") && args.has("offset"))
+						throw new IllegalArgumentException("moving and offset are exclusive on " + description);
 				}
 			}
 			case "fixture.tank.recoverDrop", "menu.clickTankGauge" -> LazyOptionalRegressionAction.requireOnly(args, Set.of(), description);
+			case "world.reopen" -> LazyOptionalRegressionAction.requireOnly(args, Set.of(), description);
+			case "assert.movingTank" -> {
+				LazyOptionalRegressionAction.requireOnly(args,
+						Set.of("ref", "amount", "capacity", "upgrades", "present", "menu", "handCount", "role", "item", "locked"), description);
+				LazyOptionalRegressionAction.requireString(args, "ref", description);
+				RegressionValueStore.requireName(args.get("ref").getAsString());
+				for (String name : Set.of("amount", "capacity", "upgrades", "handCount"))
+					optionalTankInteger(args, name, false, description);
+				for (String name : Set.of("present", "menu", "locked"))
+					optionalTankBoolean(args, name, description);
+				if (args.has("role") && !Set.of("any", "unlinked", "primary", "secondary").contains(tankString(args, "role", description)))
+					throw new IllegalArgumentException("Invalid tank role on " + description);
+				optionalTankString(args, "item", description);
+			}
+			case "assert.tankCrafting" -> {
+				LazyOptionalRegressionAction.requireOnly(args, Set.of("sourceSlot", "result"), description);
+				if (!args.has("sourceSlot"))
+					throw new IllegalArgumentException("Missing argument sourceSlot on " + description);
+				optionalTankInteger(args, "sourceSlot", false, description);
+				if (args.has("sourceSlot") && RegressionJsonNumbers.integer(args.get("sourceSlot")) > 35)
+					throw new IllegalArgumentException("Source slot outside player inventory");
+				tankString(args, "result", description);
+			}
+			case "assert.tankMenu" -> {
+				LazyOptionalRegressionAction.requireOnly(args, Set.of("slot", "item", "count", "cursor", "cursorCount"), description);
+				if (!args.has("slot"))
+					throw new IllegalArgumentException("Missing argument slot on " + description);
+				optionalTankInteger(args, "slot", false, description);
+				if (RegressionJsonNumbers.integer(args.get("slot")) > 3)
+					throw new IllegalArgumentException("Tank container slot must be 0..3 on " + description);
+				tankString(args, "item", description);
+				optionalTankInteger(args, "count", false, description);
+				optionalTankString(args, "cursor", description);
+				optionalTankInteger(args, "cursorCount", false, description);
+			}
+			case "fixture.moving.placement" -> {
+				LazyOptionalRegressionAction.requireOnly(args, Set.of("kind", "dispenser"), description);
+				if (!Set.of("boat", "minecart").contains(tankString(args, "kind", description)))
+					throw new IllegalArgumentException("Invalid vehicle on " + description);
+				optionalTankBoolean(args, "dispenser", description);
+			}
+			case "player.placeMovingStorage" -> {
+				LazyOptionalRegressionAction.requireOnly(args, Set.of("kind", "dispenser", "accepted", "saveAs"), description);
+				if (!Set.of("boat", "minecart").contains(tankString(args, "kind", description)))
+					throw new IllegalArgumentException("Invalid vehicle on " + description);
+				optionalTankBoolean(args, "dispenser", description);
+				optionalTankBoolean(args, "accepted", description);
+				if (!args.has("accepted") || args.get("accepted").getAsBoolean()) {
+					tankString(args, "saveAs", description);
+					RegressionValueStore.requireName(args.get("saveAs").getAsString());
+				} else if (args.has("saveAs"))
+					throw new IllegalArgumentException("Rejected placement cannot produce a handle");
+			}
+			case "fixture.tank.item" -> {
+				LazyOptionalRegressionAction.requireOnly(args,
+						Set.of("item", "height", "amount", "upgraded", "containers", "fluid", "name", "slot", "vehicle", "overflowVoid"), description);
+				for (String name : Set.of("height", "amount", "slot"))
+					optionalTankInteger(args, name, false, description);
+				if (args.has("height") && (RegressionJsonNumbers.integer(args.get("height")) == 0 || RegressionJsonNumbers.integer(args.get("height")) > 5))
+					throw new IllegalArgumentException(description + ": height must be 1..5 and slot 0..35");
+				if (args.has("slot") && RegressionJsonNumbers.integer(args.get("slot")) > 35)
+					throw new IllegalArgumentException(description + ": height must be 1..5 and slot 0..35");
+				for (String name : Set.of("item", "fluid", "name"))
+					optionalTankString(args, name, description);
+				for (String name : Set.of("upgraded", "containers", "overflowVoid"))
+					optionalTankBoolean(args, name, description);
+				if (args.has("vehicle") && !Set.of("none", "boat", "minecart").contains(tankString(args, "vehicle", description)))
+					throw new IllegalArgumentException("Invalid vehicle on " + description);
+			}
 			case "world.removeTargetBlock" -> {
 				LazyOptionalRegressionAction.requireOnly(args, Set.of("offset", "mode"), description);
 				validateOffset(args, description);
@@ -711,6 +858,21 @@ public final class RegressionActionRegistry {
 					});
 					positiveInts.forEach(name -> LazyOptionalRegressionAction.requirePositiveInt(args, name, description));
 					nonNegativeInts.forEach(name -> LazyOptionalRegressionAction.optionalNonNegativeInt(args, name, description));
+					if (id.equals("fixture.create.tankRig")
+							&& (args.get("mask").getAsInt() > 31 || !Set.of("x", "y", "z").contains(args.get("axis").getAsString())))
+						throw new IllegalArgumentException("Invalid tank selection or bearing axis on " + description);
+					if (id.equals("create.rotateTank") && (!args.has("angle") || !Set.of(0, 90, 180, 270).contains(args.get("angle").getAsInt())))
+						throw new IllegalArgumentException("A quarter-turn angle is required on " + description);
+					if (id.equals("assert.createTank") && (!args.has("segment") || !args.has("amount")))
+						throw new IllegalArgumentException("segment and amount are required on " + description);
+					if (id.equals("assert.createTankPartition") && (!Set.of("assembled", "disassembled").contains(args.get("phase").getAsString())
+							|| args.has("angle") && !Set.of(0, 90, 180, 270).contains(args.get("angle").getAsInt())))
+						throw new IllegalArgumentException("Invalid partition phase or quarter turn");
+					if (id.equals("player.useMountedTank") && !args.has("segment"))
+						throw new IllegalArgumentException("segment is required");
+					if (id.equals("capability.mountedTankFluid")
+							&& (!args.has("expected") || !Set.of("fill", "drain", "simulateFill", "simulateDrain").contains(args.get("mode").getAsString())))
+						throw new IllegalArgumentException("Invalid fluid mode or missing expected transfer");
 				}, values);
 	}
 	private static RegressionAction lazyTierAction(String id, Set<String> dependencies, String implementation, String variant, Set<String> variants) {

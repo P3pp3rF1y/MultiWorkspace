@@ -84,21 +84,21 @@ class RegressionSuiteParserTest {
 			assertEquals(List.of("backpack-menu.json", "backpack-jukebox-death.json", "reliquary-resurrection.json", "backpack-crafting.json",
 					"backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "inventory-interactions-keybind.json",
 					"inventory-interactions-layout.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json",
-					"storage-tanks.json", "storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json",
-					"vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json",
-					"controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json",
-					"linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json",
-					"linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json",
-					"linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json", "jei-recipe-transfer.json"),
-					indexedPaths);
-			assertEquals(35, indexedPaths.size());
+					"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-inmotion.json", "storage-compression.json",
+					"storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "vanilla-double-chest-upgrade.json",
+					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
+					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
+					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
+					"linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json", "linked-storage-interoperability.json",
+					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "jei-recipe-transfer.json"), indexedPaths);
+			assertEquals(37, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 			try (var resources = Files.list(Path.of("src", "main", "resources", "devclientautomation", "regressions"))) {
 				List<String> physicalJson = resources.filter(path -> path.getFileName().toString().endsWith(".json")).map(path -> path.getFileName().toString())
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(36, physicalJson.size());
+				assertEquals(38, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -124,8 +124,8 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(229, testCount);
-			assertEquals(27, fixtureCount);
+			assertEquals(330, testCount);
+			assertEquals(34, fixtureCount);
 		}
 	}
 
@@ -391,8 +391,12 @@ class RegressionSuiteParserTest {
 						ref = forged.ref();
 					} else if (arguments instanceof CaptureLinkedMenuRevisionAction.Arguments revision && revision.kind() == MenuKind.MOVING) {
 						ref = revision.ref();
+					} else if (arguments instanceof CaptureLinkedMenuRevisionAction.Arguments revision) {
+						assertEquals(MenuKind.MOUNTED, revision.kind(), test.id() + "/" + step.id());
 					} else if (arguments instanceof AssertLinkedMenuDeltaAction.Arguments delta && delta.kind() == MenuKind.MOVING) {
 						ref = delta.ref();
+					} else if (arguments instanceof AssertLinkedMenuDeltaAction.Arguments delta) {
+						assertEquals(MenuKind.MOUNTED, delta.kind(), test.id() + "/" + step.id());
 					} else if (arguments instanceof AssertLinkedMenuSettingsAction.Arguments settings) {
 						ref = settings.ref();
 					} else if (arguments instanceof SetMovingJukeboxDiscAction.Arguments disc) {
@@ -401,10 +405,14 @@ class RegressionSuiteParserTest {
 						ref = playback.ref();
 					} else if (arguments instanceof AssertLinkedJukeboxPlaybackAction.Arguments playback) {
 						ref = playback.ref();
-					} else if (arguments instanceof AwaitMenuAction.Arguments menu && menu.kind().equals("moving")) {
+					} else if (arguments instanceof AwaitMenuAction.Arguments menu && menu.kind() == MenuKind.MOVING) {
 						ref = menu.ref();
 					} else if (arguments instanceof AssertMenuAction.Arguments menu && menu.kind() == MenuKind.MOVING) {
 						ref = menu.ref();
+					} else if (arguments instanceof AwaitMenuAction.Arguments menu) {
+						assertEquals(MenuKind.STORAGE_BLOCK, menu.kind(), test.id() + "/" + step.id());
+					} else if (arguments instanceof AssertMenuAction.Arguments menu) {
+						assertEquals(MenuKind.STORAGE_BLOCK, menu.kind(), test.id() + "/" + step.id());
 					}
 					if (ref != null) {
 						assertTrue(published.contains(ref), test.id() + "/" + step.id() + " refers to unknown " + ref);

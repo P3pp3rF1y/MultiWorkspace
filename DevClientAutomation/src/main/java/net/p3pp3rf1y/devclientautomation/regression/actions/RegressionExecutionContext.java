@@ -10,6 +10,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContext;
 import net.p3pp3rf1y.sophisticatedstorage.client.gui.StorageScreen;
 import net.p3pp3rf1y.sophisticatedstorage.client.gui.TankScreen;
+import net.p3pp3rf1y.sophisticatedstorage.common.gui.MovingTankContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorage.common.gui.StorageContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorage.common.gui.TankContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.client.gui.MovingStorageScreen;
@@ -209,9 +210,11 @@ public final class RegressionExecutionContext {
 			return isExpectedMenu(kind);
 		}
 		Minecraft minecraft = minecraft();
-		return minecraft.player != null && minecraft.screen instanceof MovingStorageScreen
+		return minecraft.player != null && ((minecraft.screen instanceof MovingStorageScreen
 				&& minecraft.player.containerMenu instanceof MovingStorageContainerMenu<?> menu
-				&& menu.getStorageEntity().filter(entity -> entity == values.require(ref, MovingStorageEntityHandle.class).findClient(minecraft)).isPresent();
+				&& menu.getStorageEntity().filter(entity -> entity == values.require(ref, MovingStorageEntityHandle.class).findClient(minecraft)).isPresent())
+				|| (minecraft.screen instanceof TankScreen<?> && minecraft.player.containerMenu instanceof MovingTankContainerMenu tankMenu && tankMenu
+						.getEntity().filter(entity -> entity == values.require(ref, MovingStorageEntityHandle.class).findClient(minecraft)).isPresent()));
 	}
 
 	public boolean isExpectedServerMenu(ServerPlayer player, String kind) {

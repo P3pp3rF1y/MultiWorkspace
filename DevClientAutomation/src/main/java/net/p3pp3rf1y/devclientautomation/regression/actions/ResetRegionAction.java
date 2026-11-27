@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +16,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+
+import javax.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -53,6 +56,7 @@ public final class ResetRegionAction extends TypedRegressionAction<ResetRegionAc
 
 	private static final class Execution extends TickRegressionActionExecution {
 		private final long ticketOwner = NEXT_TICKET_OWNER.incrementAndGet();
+		@Nullable
 		private CompletableFuture<Void> future;
 		private boolean waitingForEntityChunks;
 		private boolean ticketsHeld;
@@ -84,7 +88,8 @@ public final class ResetRegionAction extends TypedRegressionAction<ResetRegionAc
 
 						List<String> blockers = new ArrayList<>();
 						for (Entity entity : level.getEntities((Entity) null, resetBounds(support), candidate -> !(candidate instanceof Player))) {
-							blockers.add("entity " + entity.getType() + " at " + entity.blockPosition());
+							blockers.add("entity " + entity.getType() + " " + entity.getUUID() + " at " + entity.blockPosition()
+									+ (entity instanceof ItemEntity item ? " carrying " + item.getItem() : ""));
 						}
 						for (int x = -4; x <= 4; x++) {
 							for (int z = -4; z <= 4; z++) {

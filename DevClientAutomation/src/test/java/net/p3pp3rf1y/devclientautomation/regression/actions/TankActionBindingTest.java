@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,10 +38,43 @@ class TankActionBindingTest {
 	@Test
 	void bindTankFluidPreservesRelativeTargetExpectedAmountAndSimulation() {
 		String json = "{\"offset\":[0,4,0],\"face\":\"north\",\"amount\":1000,\"expected\":0,\"simulate\":true}";
-		var invocation = REGISTRY.require("capability.tankFluid").bind(JsonParser.parseString(json).getAsJsonObject(), "tank fluid");
+		RegressionActionInvocation invocation = REGISTRY.require("capability.tankFluid").bind(JsonParser.parseString(json).getAsJsonObject(), "tank fluid");
 		assertEquals("capability.tankFluid", invocation.action().metadata().id());
-		assertEquals("1", invocation.action().metadata().revision());
+		assertEquals("2", invocation.action().metadata().revision());
 		assertTrue(invocation.dependencies().contains("sophisticatedstorage"));
+	}
+
+	@Test
+	void optionalCreateTankActionsRejectMalformedArgumentsWithoutLoadingCreate() {
+		for (String arguments : List.of("{\"saveAs\":\"rig\",\"mask\":32,\"axis\":\"y\"}", "{\"saveAs\":\"rig\",\"mask\":1,\"axis\":\"diagonal\"}",
+				"{\"saveAs\":\"rig\",\"mask\":0,\"axis\":\"y\"}"))
+			assertThrows(IllegalArgumentException.class,
+					() -> REGISTRY.require("fixture.create.tankRig").bind(JsonParser.parseString(arguments).getAsJsonObject(), "rig"));
+		for (String arguments : List.of("{\"ref\":\"tank\"}", "{\"ref\":\"tank\",\"angle\":45}", "{\"ref\":\"tank\",\"angle\":-90}"))
+			assertThrows(IllegalArgumentException.class,
+					() -> REGISTRY.require("create.rotateTank").bind(JsonParser.parseString(arguments).getAsJsonObject(), "rotation"));
+		assertThrows(IllegalArgumentException.class, () -> REGISTRY.require("assert.createTankPartition")
+				.bind(JsonParser.parseString("{\"ref\":\"tank\",\"phase\":\"unknown\"}").getAsJsonObject(), "partition"));
+		assertThrows(IllegalArgumentException.class, () -> REGISTRY.require("capability.mountedTankFluid")
+				.bind(JsonParser.parseString("{\"ref\":\"tank\",\"mode\":\"fill\",\"fluid\":\"minecraft:water\",\"amount\":1}").getAsJsonObject(), "transfer"));
+	}
+
+	@Test
+	void rigAssemblyAndPlacementDeclareDistinctTypedValueFlows() {
+		RegressionActionInvocation rig = REGISTRY.require("fixture.create.tankRig")
+				.bind(JsonParser.parseString("{\"saveAs\":\"rig\",\"mask\":21,\"axis\":\"y\"}").getAsJsonObject(), "rig");
+		RegressionActionInvocation assembly = REGISTRY.require("create.assembleTank")
+				.bind(JsonParser.parseString("{\"ref\":\"rig\",\"saveAs\":\"tank\"}").getAsJsonObject(), "assembly");
+		RegressionActionInvocation rejected = REGISTRY.require("player.placeMovingStorage")
+				.bind(JsonParser.parseString("{\"kind\":\"boat\",\"accepted\":false}").getAsJsonObject(), "placement");
+
+		assertInstanceOf(LazyOptionalRegressionAction.class, rig.action());
+		assertEquals(RegressionValueContract.producing("rig", RegressionValueTypes.TANK_RIG), rig.values());
+		assertEquals(RegressionValueContract.consuming("rig", RegressionValueTypes.TANK_RIG)
+				.and(RegressionValueContract.producing("tank", RegressionValueTypes.MOUNTED_TANK)), assembly.values());
+		assertEquals(RegressionValueContract.EMPTY, rejected.values());
+		assertThrows(IllegalArgumentException.class, () -> REGISTRY.require("player.placeMovingStorage")
+				.bind(JsonParser.parseString("{\"kind\":\"boat\",\"accepted\":false,\"saveAs\":\"tank\"}").getAsJsonObject(), "placement"));
 	}
 
 	private static Stream<Binding> validBindings() {

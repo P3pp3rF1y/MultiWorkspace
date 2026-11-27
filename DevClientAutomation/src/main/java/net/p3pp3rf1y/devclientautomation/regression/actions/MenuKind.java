@@ -13,4 +13,14 @@ public enum MenuKind {
 			default -> throw new IllegalArgumentException("Argument kind must be backpackBlock, backpackItem, storageBlock, or moving: " + name);
 		};
 	}
+
+	public String serializedName() {
+		return switch (this) {
+			case BACKPACK_BLOCK -> "backpackBlock";
+			case BACKPACK_ITEM -> "backpackItem";
+			case STORAGE_BLOCK -> "storageBlock";
+			case MOVING -> "moving";
+			case MOUNTED -> "mounted";
+		};
+	}
 }

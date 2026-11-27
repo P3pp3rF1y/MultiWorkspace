@@ -17,7 +17,7 @@ class AwaitMenuActionTest {
 		assertEquals(40, RegressionActionTestSupport
 				.arguments(RegressionActionTestSupport.bind(action, "{\"timeoutTicks\": 40}"), AwaitMenuAction.Arguments.class).timeoutTicks());
 		assertEquals("backpackBlock",
-				RegressionActionTestSupport.arguments(RegressionActionTestSupport.bind(action, "{}"), AwaitMenuAction.Arguments.class).kind());
+				RegressionActionTestSupport.arguments(RegressionActionTestSupport.bind(action, "{}"), AwaitMenuAction.Arguments.class).kind().serializedName());
 		assertEquals("await.menu", action.metadata().id());
 		assertEquals("2", action.metadata().revision());
 		assertEquals(Set.of("minecraft:client"), action.metadata().dependencies());
