@@ -56,13 +56,13 @@ class RegressionSuiteParserTest {
 			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-filters.json", "backpack-restock.json",
 					"backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json", "inventory-interactions-keybind.json",
 					"inventory-interactions-layout.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json",
-					"storage-tanks.json", "storage-compression.json", "storage-break-drop-limit.json", "vanilla-double-chest-upgrade.json",
-					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
-					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
-					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
-					"linked-storage-fluid-lock.json", "linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json",
-					"jei-recipe-transfer.json"), indexedPaths);
-			assertEquals(34, indexedPaths.size());
+					"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-inmotion.json", "storage-compression.json",
+					"storage-break-drop-limit.json", "vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json",
+					"controller-link.json", "controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json",
+					"linked-storage-resources.json", "linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json",
+					"linked-storage-restart.json", "linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-storage-interoperability.json",
+					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "jei-recipe-transfer.json"), indexedPaths);
+			assertEquals(36, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
 			try (var resources = Files.list(resourceDirectory)) {
@@ -70,7 +70,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(35, physicalJson.size());
+				assertEquals(37, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -122,8 +122,8 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(227, testCount);
-			assertEquals(24, fixtureCount);
+			assertEquals(328, testCount);
+			assertEquals(31, fixtureCount);
 		}
 	}
 
@@ -291,7 +291,8 @@ class RegressionSuiteParserTest {
 	void allManifestSelectedActionIdsAreRegistered() {
 		String[] selected = """
 				assert.backpackAutomationExtractable assert.canonicalBackpackTemplate assert.canonicalCapturedMobs
-				assert.controllerLinkGroups assert.controllerLinkLine assert.controllerSharedGroup assert.createMountedLinkedStorage
+				assert.controllerLinkGroups assert.controllerLinkLine assert.controllerSharedGroup assert.createMountedLinkedStorage assert.createTank
+				assert.createTankPartition assert.movingTank assert.tankCrafting assert.tankMenu
 				assert.doubleChest assert.heldBackpackContents assert.heldBackpackFilter assert.linkedBackpackHost
 				assert.linkedItemContents assert.linkedJukeboxPlayback assert.linkedMenuDelta assert.linkedMenuSettings
 				assert.linkedSettings assert.linkedStorageBlock assert.menu assert.menuUpgradeLayout assert.movingForgedRejected
@@ -300,10 +301,12 @@ class RegressionSuiteParserTest {
 				assert.playerInventoryBaseline assert.settingsSelection assert.storageResources await.backpackBlock await.menu
 				await.menuClosed await.playerCraftingResult await.storageBlock backpack.breakAndAssertDrop
 				backpack.configureFilter backpack.createInMainHand backpack.pickupPlaced backpack.placeHeld backpack.setStorageSlot
-				capability.storageResourceCache capability.transferStorageResource create.disassembleBackpack
+				capability.mountedTankFluid capability.storageResourceCache capability.tankFluid capability.transferStorageResource create.assembleTank
+				create.disassembleBackpack create.disassembleTank create.rotateTank
 				fixture.backpack.setUpgrade fixture.block.set fixture.controller.reload fixture.controller.scanAdjacent
 				fixture.controllerLinkGroups.breakBarrel fixture.controllerLinkLine.breakFirstBarrel fixture.create.mountBackpack
-				fixture.create.mountLinkedStorage fixture.create.setMountedBackpackSlot fixture.create.setMountedSlot
+				fixture.create.connectTankInterface fixture.create.mountLinkedStorage fixture.create.obstructTank fixture.create.setMountedBackpackSlot
+				fixture.create.setMountedSlot fixture.create.tankRig fixture.moving.placement fixture.tank.item
 				fixture.entity.spawnPig fixture.linked.replaceRoot fixture.moving.captureNestedLinkedCarrier
 				fixture.moving.holdRecoveredInner fixture.moving.reload fixture.moving.restoreDrop fixture.moving.setJukeboxDisc
 				fixture.moving.spawn fixture.player.copyInventoryItem fixture.player.setGameMode fixture.region.reset
@@ -311,12 +314,12 @@ class RegressionSuiteParserTest {
 				menu.clickSettingsControl menu.clickSlot menu.clickStorageSettings menu.clickStorageSlot menu.close
 				menu.jukeboxPlayback menu.quickMovePlayerInventorySlot moving.destroy moving.probePackedPrimary
 				moving.probePickup moving.setPacked moving.setPresentation moving.setSlot moving.setUpgrade
-				player.breakTargetBlock player.clearMainHand player.createMainHandItem player.openInventory player.placeHeldBlock
+				player.breakTargetBlock player.clearMainHand player.createMainHandItem player.openInventory player.placeHeldBlock player.placeMovingStorage
 				player.reset player.sendCommand player.setInventorySlot player.sneakUseFixtureEntity
-				player.useControllerLinkTool player.useHeldItem player.useHeldItemOnTarget player.useMovingStorage
-				player.useTargetBlock recipeviewer.dropSettingsGhost storage.setBlockSlot
+				player.useControllerLinkTool player.useHeldItem player.useHeldItemOnTarget player.useMountedTank player.useMovingStorage
+				player.useTargetBlock recipeviewer.dropSettingsGhost storage.setBlockSlot world.reopen
 				""".trim().split("\\s+");
-		assertTrue(selected.length <= 119);
+		assertTrue(selected.length <= 136);
 		RegressionActionRegistry registry = new RegressionActionRegistry();
 		for (String id : selected) {
 			assertEquals(id, registry.require(id).metadata().id());

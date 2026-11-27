@@ -33,6 +33,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMenuUpgradeLay
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingMenuPresentationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStorageCompatibilityProfileAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStoragePresentationAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingTankAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertNestedMovingStorageIdentityAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlacedBackpackContentsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerHealthAction;
@@ -42,6 +43,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBarrelA
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSettingsSelectionAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSortModeAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertStorageResourcesAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankCraftingAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUnlinkedMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUpgradeSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitBackpackBlockAction;
@@ -82,6 +85,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.CopyPlayerInventoryI
 import net.p3pp3rf1y.devclientautomation.regression.actions.CreateBackpackInMainHandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.CreateLockToolAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.CreateMainHandItemAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.CreateTankItemAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DestroyMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DragInventoryInteractionGroupAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionAutomationAction;
@@ -103,6 +107,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.OpenUpgradeTabAction
 import net.p3pp3rf1y.devclientautomation.regression.actions.PickupPlacedBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceHeldBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceHeldBlockAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceMovingStorageAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.PrepareMovingPlacementAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PressInventoryInteractionKeybindAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ProbeBackpackFilterAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ProbeForgedMovingStorageAction;
@@ -119,6 +125,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueTypes
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadChunkBlockEntitiesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadFixtureControllerAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadMovingStorageAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ReopenWorldAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReplaceLinkedStorageRootAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ResetPlayerAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ResetRegionAction;
@@ -192,14 +199,56 @@ public final class RegressionActionRegistry {
 					if (args.has("containerSlot") && args.get("containerSlot").getAsInt() > 3)
 						throw new IllegalArgumentException("Tank container slot must be from 0 through 3");
 				}));
+		register(new AssertMovingTankAction());
+		register(new AssertTankCraftingAction());
+		register(new AssertTankMenuAction());
+		register(new PrepareMovingPlacementAction());
+		register(new PlaceMovingStorageAction());
+		register(new CreateTankItemAction());
+		register(new ReopenWorldAction());
+		register(lazyCreateAction("fixture.create.tankRig", "sophisticatedstoragecreateintegration", "PrepareCreateTankRigAction",
+				Set.of("saveAs", "mask", "axis"), Set.of("saveAs", "axis"), Set.of("mask"), Set.of(),
+				args -> RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.TANK_RIG)));
+		register(lazyCreateAction("create.assembleTank", "sophisticatedstoragecreateintegration", "AssembleCreateTankAction", Set.of("ref", "saveAs"),
+				Set.of("ref", "saveAs"), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.TANK_RIG)
+						.and(RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.MOUNTED_TANK))));
+		register(lazyCreateAction("fixture.create.mountTankCart", "sophisticatedstoragecreateintegration", "MountTankCartAction", Set.of("saveAs"),
+				Set.of("saveAs"), Set.of(), Set.of(),
+				args -> RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("create.rotateTank", "sophisticatedstoragecreateintegration", "RotateCreateTankAction", Set.of("ref", "angle", "lift"),
+				Set.of("ref"), Set.of(), Set.of("angle", "lift"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(
+				lazyCreateAction("create.disassembleTank", "sophisticatedstoragecreateintegration", "DisassembleCreateTankAction", Set.of("ref"), Set.of("ref"),
+						Set.of(), Set.of(), args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("assert.createTank", "sophisticatedstoragecreateintegration", "AssertCreateTankAction",
+				Set.of("ref", "segment", "height", "amount", "capacity", "upgrades", "owners", "totalCapacity", "menuAmount"), Set.of("ref"),
+				Set.of("height", "capacity", "owners", "totalCapacity"), Set.of("segment", "amount", "upgrades", "menuAmount"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("assert.createTankPartition", "sophisticatedstoragecreateintegration", "AssertCreateTankPartitionAction",
+				Set.of("ref", "phase", "angle", "lift"), Set.of("ref", "phase"), Set.of(), Set.of("angle", "lift"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("player.useMountedTank", "sophisticatedstoragecreateintegration", "UseMountedTankAction", Set.of("ref", "segment"),
+				Set.of("ref"), Set.of(), Set.of("segment"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("capability.mountedTankFluid", "sophisticatedstoragecreateintegration", "TransferMountedTankFluidAction",
+				Set.of("ref", "mode", "fluid", "amount", "expected", "portable"), Set.of("ref", "mode", "fluid"), Set.of("amount"),
+				Set.of("expected", "portable"), args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("fixture.create.connectTankInterface", "sophisticatedstoragecreateintegration", "ConnectTankFluidInterfaceAction",
+				Set.of("ref"), Set.of("ref"), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("fixture.create.obstructTank", "sophisticatedstoragecreateintegration", "ObstructTankDisassemblyAction", Set.of("ref"),
+				Set.of("ref"), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
 		register(lazyTankAction("fixture.storage.dropPacked", "SetStorageDropPackedAction", Set.of("enabled"),
 				(args, description) -> validateBoolean(args, "enabled", description)));
 		register(lazyTankAction("player.useTankSegment", "UseTankSegmentAction", Set.of("offset", "face"), (args, description) -> {
 			validateOffset(args, description);
 			validateFace(args, description);
 		}));
-		register(lazyTankAction("capability.tankFluid", "TankFluidTransferAction", Set.of("offset", "face", "fluid", "amount", "expected", "drain", "simulate"),
-				(args, description) -> {
+		register(lazyTankAction("capability.tankFluid", "2", "TankFluidTransferAction",
+				Set.of("offset", "face", "fluid", "amount", "expected", "drain", "simulate", "moving", "named"), (args, description) -> {
 					validateOffset(args, description);
 					validateFace(args, description);
 					validateOptionalString(args, "fluid", description);
@@ -207,7 +256,18 @@ public final class RegressionActionRegistry {
 					LazyOptionalRegressionAction.optionalNonNegativeInt(args, "expected", description);
 					validateBoolean(args, "drain", description);
 					validateBoolean(args, "simulate", description);
-				}));
+					validateOptionalString(args, "moving", description);
+					if (args.has("moving") && !args.get("moving").getAsString().isEmpty()) {
+						RegressionValueStore.requireName(args.get("moving").getAsString());
+					}
+					if (args.has("moving") && !args.get("moving").getAsString().isEmpty() && args.has("offset")) {
+						throw new IllegalArgumentException("moving and offset are exclusive on " + description);
+					}
+					validateBoolean(args, "named", description);
+				},
+				args -> args.has("moving") && !args.get("moving").getAsString().isEmpty()
+						? RegressionValueContract.consuming(args.get("moving").getAsString(), RegressionValueTypes.MOVING_STORAGE)
+						: RegressionValueContract.EMPTY));
 		register(lazyTankAction("fixture.tank.recoverDrop", "RecoverTankDropAction", Set.of(), (args, description) -> {
 		}));
 		register(lazyTankAction("world.removeTargetBlock", "RemoveTargetBlockAction", Set.of("offset", "mode"), (args, description) -> {
@@ -449,11 +509,16 @@ public final class RegressionActionRegistry {
 
 	private static RegressionAction lazyTankAction(String id, String revision, String implementation, Set<String> names,
 			java.util.function.BiConsumer<JsonObject, String> validate) {
+		return lazyTankAction(id, revision, implementation, names, validate, args -> RegressionValueContract.EMPTY);
+	}
+
+	private static RegressionAction lazyTankAction(String id, String revision, String implementation, Set<String> names,
+			java.util.function.BiConsumer<JsonObject, String> validate, Function<JsonObject, RegressionValueContract> values) {
 		return new LazyOptionalRegressionAction(id, revision, Set.of(RegressionAction.CLIENT_CAPABILITY, "sophisticatedstorage"),
 				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> {
 					LazyOptionalRegressionAction.requireOnly(args, names, description);
 					validate.accept(args, description);
-				});
+				}, values);
 	}
 
 	private static void validateOptionalString(JsonObject args, String name, String description) {
@@ -516,6 +581,21 @@ public final class RegressionActionRegistry {
 					strings.forEach(name -> requireCreateString(args, name, description));
 					positiveInts.forEach(name -> LazyOptionalRegressionAction.requirePositiveInt(args, name, description));
 					nonNegativeInts.forEach(name -> LazyOptionalRegressionAction.optionalNonNegativeInt(args, name, description));
+					if (id.equals("fixture.create.tankRig")
+							&& (args.get("mask").getAsInt() > 31 || !Set.of("x", "y", "z").contains(args.get("axis").getAsString())))
+						throw new IllegalArgumentException("Invalid tank selection or bearing axis on " + description);
+					if (id.equals("create.rotateTank") && (!args.has("angle") || !Set.of(0, 90, 180, 270).contains(args.get("angle").getAsInt())))
+						throw new IllegalArgumentException("A quarter-turn angle is required on " + description);
+					if (id.equals("assert.createTank") && (!args.has("segment") || !args.has("amount")))
+						throw new IllegalArgumentException("segment and amount are required on " + description);
+					if (id.equals("assert.createTankPartition") && (!Set.of("assembled", "disassembled").contains(args.get("phase").getAsString())
+							|| args.has("angle") && !Set.of(0, 90, 180, 270).contains(args.get("angle").getAsInt())))
+						throw new IllegalArgumentException("Invalid partition phase or quarter turn");
+					if (id.equals("player.useMountedTank") && !args.has("segment"))
+						throw new IllegalArgumentException("segment is required");
+					if (id.equals("capability.mountedTankFluid")
+							&& (!args.has("expected") || !Set.of("fill", "drain", "simulateFill", "simulateDrain").contains(args.get("mode").getAsString())))
+						throw new IllegalArgumentException("Invalid fluid mode or missing expected transfer");
 				}, values);
 	}
 

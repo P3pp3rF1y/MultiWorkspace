@@ -1,22 +1,26 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
 import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.equine.Llama;
+import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.IMovingStorageEntity;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageBoat;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.StorageMinecart;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 public final class SpawnMovingStorageAction extends TypedRegressionAction<SpawnMovingStorageAction.Arguments> {
-	public record Arguments(String kind, int offsetX, String storageItem, String saveAs) {
+	public record Arguments(String kind, int offsetX, String storageItem, String saveAs, int storageSlot) {
 	}
 
 	public SpawnMovingStorageAction() {
@@ -25,14 +29,16 @@ public final class SpawnMovingStorageAction extends TypedRegressionAction<SpawnM
 
 	@Override
 	protected Arguments parseArguments(JsonObject args, String description) {
-		requireOnly(args, Set.of("kind", "offsetX", "storageItem", "saveAs"), description);
+		requireOnly(args, Set.of("kind", "offsetX", "storageItem", "saveAs", "storageSlot"), description);
 		String kind = requireString(args, "kind", description);
-		if (!kind.equals("boat") && !kind.equals("minecart") && !kind.equals("llama")) {
-			throw new IllegalArgumentException(description + ": kind must be boat, minecart or llama");
-		}
+		if (!Set.of("boat", "minecart", "llama", "donkey", "mule", "trader_llama").contains(kind))
+			throw new IllegalArgumentException(description + ": unsupported moving storage kind " + kind);
+		int storageSlot = args.has("storageSlot") ? requireNonNegativeInt(args, "storageSlot", description) : -1;
+		if (storageSlot > 35 || storageSlot >= 0 && args.has("storageItem"))
+			throw new IllegalArgumentException("storageSlot must be 0..35 and excludes storageItem on " + description);
 		return new Arguments(kind, optionalNonNegativeInt(args, "offsetX", 2, description),
 				optionalString(args, "storageItem", "sophisticatedstorage:barrel", description),
-				RegressionValueStore.requireName(requireString(args, "saveAs", description)));
+				RegressionValueStore.requireName(requireString(args, "saveAs", description)), storageSlot);
 	}
 
 	@Override
@@ -47,6 +53,7 @@ public final class SpawnMovingStorageAction extends TypedRegressionAction<SpawnM
 
 	private static final class Execution extends TickRegressionActionExecution {
 		private final Arguments arguments;
+		@Nullable
 		private CompletableFuture<Void> future;
 
 		private Execution(RegressionExecutionContext context, Arguments arguments) {
@@ -58,32 +65,41 @@ public final class SpawnMovingStorageAction extends TypedRegressionAction<SpawnM
 		public RegressionActionProgress tick() {
 			if (future == null) {
 				future = context.onServer(player -> {
-					var pos = context.target().east(arguments.offsetX() - 2);
+					BlockPos pos = context.target().east(arguments.offsetX() - 2);
 					if (arguments.kind().equals("minecart")) {
-						context.journal().recordBlock(player.level(), pos.below());
-						player.level().setBlock(pos.below(), Blocks.RAIL.defaultBlockState(), 3);
+						context.journal().recordBlock(player.level(), pos);
+						player.level().setBlock(pos, Blocks.RAIL.defaultBlockState(), 3);
 					} else if (arguments.kind().equals("boat") && player.level().getBlockState(pos.below()).isAir()) {
 						context.journal().recordBlock(player.level(), pos.below());
 						player.level().setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
 					}
 					IMovingStorageEntity moving;
-					if (arguments.kind().equals("llama")) {
-						Llama llama = EntityType.LLAMA.create(player.level(), EntitySpawnReason.COMMAND);
-						if (llama == null) {
-							throw new IllegalStateException("Failed to create llama");
-						}
-						llama.setTamed(true);
-						llama.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0F, 0.0F);
-						moving = (IMovingStorageEntity) llama;
+					if (!arguments.kind().equals("boat") && !arguments.kind().equals("minecart")) {
+						EntityType<? extends AbstractChestedHorse> type = switch (arguments.kind()) {
+							case "donkey" -> EntityType.DONKEY;
+							case "mule" -> EntityType.MULE;
+							case "trader_llama" -> EntityType.TRADER_LLAMA;
+							default -> EntityType.LLAMA;
+						};
+						AbstractChestedHorse horse = type.create(player.level(), EntitySpawnReason.COMMAND);
+						if (horse == null)
+							throw new IllegalStateException("Failed to create " + arguments.kind());
+						horse.setTamed(true);
+						horse.setNoAi(true);
+						horse.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+						moving = (IMovingStorageEntity) horse;
 					} else {
 						moving = arguments.kind().equals("boat")
 								? new StorageBoat(player.level(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)
 								: new StorageMinecart(player.level(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-						var storageItem = BuiltInRegistries.ITEM.getOptional(Identifier.parse(arguments.storageItem()))
+						Item storageItem = BuiltInRegistries.ITEM.getOptional(Identifier.parse(arguments.storageItem()))
 								.orElseThrow(() -> new IllegalArgumentException("Unknown storage item " + arguments.storageItem()));
-						moving.getStorageHolder().setStorageItemFrom(new ItemStack(storageItem), true);
+						ItemStack storage = arguments.storageSlot() < 0
+								? new ItemStack(storageItem)
+								: player.getInventory().getItem(arguments.storageSlot()).copy();
+						moving.getStorageHolder().setStorageItemFrom(storage, true);
 					}
-					net.minecraft.world.entity.Entity entity = (net.minecraft.world.entity.Entity) moving;
+					Entity entity = (Entity) moving;
 					context.journal().recordCreatedEntity(entity);
 					if (!player.level().addFreshEntity(entity)) {
 						throw new IllegalStateException("Failed to spawn moving storage " + arguments.kind());
