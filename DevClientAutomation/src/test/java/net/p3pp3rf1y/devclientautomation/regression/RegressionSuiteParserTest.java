@@ -67,8 +67,8 @@ class RegressionSuiteParserTest {
 					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
 					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
 					"linked-storage-fluid-lock.json", "linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json",
-					"jei-recipe-transfer.json"), indexedPaths);
-			assertEquals(37, indexedPaths.size());
+					"storage-shulker-preview.json", "jei-recipe-transfer.json"), indexedPaths);
+			assertEquals(38, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
@@ -77,7 +77,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(38, physicalJson.size());
+				assertEquals(39, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 
@@ -121,7 +121,7 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(323, testCount);
+			assertEquals(329, testCount);
 			assertEquals(33, fixtureCount);
 		}
 	}

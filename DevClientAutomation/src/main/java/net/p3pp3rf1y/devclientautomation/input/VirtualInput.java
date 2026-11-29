@@ -32,7 +32,10 @@ public final class VirtualInput {
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		try {
-			((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 0, 0);
+			VirtualInputState.withModifiers(0, () -> {
+				((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 0, 0);
+				return null;
+			});
 		} finally {
 			VirtualInputState.setHeldMouseButton(-1);
 		}
@@ -54,6 +57,25 @@ public final class VirtualInput {
 
 	public static void clearHover() {
 		move(-100, -100);
+	}
+
+	/** Dispatch a held mouse drag through production screen hooks and menu hit testing. */
+	public static boolean drag(Screen screen, double x, double y, int button, double deltaX, double deltaY) {
+		if (VirtualInputState.heldMouseButton() != button) {
+			throw new IllegalStateException("Virtual mouse drag requires the held button");
+		}
+		return VirtualInputState.withModifiers(0, () -> {
+			move(x, y);
+			boolean handled = ClientHooks.onScreenMouseDragPre(screen, x, y, button, deltaX, deltaY);
+			if (!handled) {
+				handled = screen.mouseDragged(x, y, button, deltaX, deltaY);
+				if (!handled) {
+					ClientHooks.onScreenMouseDragPost(screen, x, y, button, deltaX, deltaY);
+				}
+			}
+			screen.afterMouseMove();
+			return handled;
+		});
 	}
 
 	/** Presses a configured key binding once through Minecraft's normal key mapping path. */

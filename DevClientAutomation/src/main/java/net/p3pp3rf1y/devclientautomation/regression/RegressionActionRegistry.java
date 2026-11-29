@@ -41,6 +41,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerInventor
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBarrelAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSettingsSelectionAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertShulkerPreviewStateAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSortModeAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertStorageResourcesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankAction;
@@ -91,6 +92,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.CreateMainHandItemAc
 import net.p3pp3rf1y.devclientautomation.regression.actions.CreateTankItemAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DestroyMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DragInventoryInteractionGroupAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.DragVanillaMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionAutomationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionFrontAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.FillBackpackAction;
@@ -394,6 +396,8 @@ public final class RegressionActionRegistry {
 		register(new AwaitMenuAction());
 		register(new AwaitVanillaMenuAction());
 		register(new ClickVanillaMenuSlotAction());
+		register(new DragVanillaMenuSlotAction());
+		register(new AssertShulkerPreviewStateAction());
 		register(new OpenInventoryInteractionMenuAction());
 		register(new PressInventoryInteractionKeybindAction());
 		register(new AssertMenuAction());
