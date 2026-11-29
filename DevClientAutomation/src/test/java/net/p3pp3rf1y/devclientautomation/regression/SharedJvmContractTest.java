@@ -59,6 +59,7 @@ class SharedJvmContractTest {
 			assert.restockBackpack|1|minecraft:client,sophisticatedbackpacks
 			assert.restockBarrel|1|minecraft:client,sophisticatedstorage
 			assert.settingsSelection|2|minecraft:client,sophisticatedcore
+			assert.shulkerPreviewState|1|minecraft:client,sophisticatedstorage
 			assert.sortMode|1|minecraft:client,sophisticatedcore
 			assert.storage.compression|1|minecraft:client,sophisticatedstorage
 			assert.storageResources|1|minecraft:client,sophisticatedstorage,sophisticatedstorageinmotion
@@ -158,6 +159,7 @@ class SharedJvmContractTest {
 			menu.clickUpgradeSlot|1|minecraft:client,sophisticatedcore
 			menu.clickVanillaSlot|1|minecraft:client
 			menu.close|1|minecraft:client
+			menu.dragVanillaSlot|1|minecraft:client
 			menu.heldBackpackJukeboxPlayback|1|minecraft:client,sophisticatedbackpacks
 			menu.jukeboxPlayback|1|minecraft:client,sophisticatedstorageinmotion
 			menu.openUpgradeTab|1|minecraft:client,sophisticatedcore
@@ -237,6 +239,7 @@ class SharedJvmContractTest {
 			linked-storage-interoperability:linked-shulker-stashes-into-backpack-canonical-inventory,storage-primary-crafts-backpack-secondary
 			linked-storage-mob-catcher:canonical-capture-and-menu-release,captured-mob-shows-in-barrel-secondary,captured-mob-shows-in-chest-secondary,captured-mob-shows-in-shulker-secondary
 			linked-storage-settings:settings-edit-actions-reject-missing-screen,barrel-primary-backpack-settings,chest-primary-backpack-settings,shulker-primary-backpack-settings,backpack-primary-barrel-settings,backpack-primary-chest-settings,backpack-primary-shulker-settings,backpack-primary-boat-settings,backpack-primary-minecart-settings,backpack-primary-llama-settings
+			storage-shulker-preview:fresh-netherite-shulker-preview-drag-does-not-allocate-storage,drag-vanilla-slot-action-executes-and-cleans-up,shulker-preview-observes-fresh-server-and-client-state,shulker-preview-state-action-rejects-wrong-item,drag-vanilla-slot-rejects-closed-screen,drag-vanilla-slot-cleanup-restores-baseline
 			jei-recipe-transfer:backpack-empty-storage-single-closed,backpack-empty-player-max-open,backpack-partial-storage-max-open,backpack-partial-player-single-closed,storage-empty-storage-single-closed,storage-empty-player-max-open,storage-partial-storage-max-open,storage-partial-player-single-closed,transfer-rejects-invalid-screen,transfer-rejects-unknown-recipe
 			""";
 	private static final String CANONICAL_ACTION_ORDER = """
@@ -267,7 +270,7 @@ class SharedJvmContractTest {
 			fixture.storage.setUpgrade player.clearMainHand player.selectHotbarSlot player.useHeldItem player.useTargetBlock await.menu await.vanillaMenu fixture.openInventoryInteractionMenu input.inventoryInteractionKeybind assert.menu assert.menuUpgradeLayout assert.linkedBackpackHost
 			assert.linkedBackpackTierUpgradeResult assert.linkedBackpackTierUpgradeDelivery assert.linkedItemContents assert.canonicalBackpackTemplate player.sendCommand assert.controllerSharedGroup fixture.controller.reload
 			fixture.chunk.reloadBlockEntities await.playerCraftingResult assert.doubleChest fixture.storage.createLockTool player.openInventory
-			fixture.player.setGameMode menu.clickPlayerInventorySlot menu.clickVanillaSlot menu.clickStorageSlot menu.clickUpgradeSlot menu.openUpgradeTab
+			fixture.player.setGameMode menu.clickPlayerInventorySlot menu.clickVanillaSlot menu.dragVanillaSlot assert.shulkerPreviewState menu.clickStorageSlot menu.clickUpgradeSlot menu.openUpgradeTab
 			menu.setUpgradeTab menu.setCraftingRefill assert.upgradeSlot assert.movingMenuPresentation menu.clickSlot
 			menu.quickMovePlayerInventorySlot menu.quickMoveBackpackStorageSlot menu.close await.menuClosed
 			""";
@@ -280,8 +283,8 @@ class SharedJvmContractTest {
 	@Test
 	void registryMatchesCanonicalActionMetadata() {
 		var all = new RegressionActionRegistry().all();
-		assertEquals(186, all.size());
-		assertEquals(186, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(188, all.size());
+		assertEquals(188, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(),
 				all.values().stream().sorted(java.util.Comparator.comparing(metadata -> metadata.id()))
 						.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
@@ -346,12 +349,12 @@ class SharedJvmContractTest {
 		var suites = RegressionCoordinator.loadSuites();
 		var catalog = JsonParser.parseString(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites)).getAsJsonObject();
 		var actions = catalog.getAsJsonObject("actions");
-		assertEquals(36, suites.size());
-		assertEquals(328, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(37, suites.size());
+		assertEquals(334, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(e -> e.getAsString()).toList());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonObject("suiteTests").keySet().stream().toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\s+")), actions.keySet().stream().toList());
-		assertEquals(186, actions.size());
+		assertEquals(188, actions.size());
 		assertCatalogActionMetadata(actions);
 		assertEquals(3, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-jukebox-death").size());
 		assertEquals(18, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-menu").size());

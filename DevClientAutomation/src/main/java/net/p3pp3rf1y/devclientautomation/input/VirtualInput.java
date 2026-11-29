@@ -34,7 +34,10 @@ public final class VirtualInput {
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		try {
-			((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().handle(), new MouseButtonInfo(button, 0), 0);
+			VirtualInputState.withModifiers(0, () -> {
+				((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().handle(), new MouseButtonInfo(button, 0), 0);
+				return true;
+			});
 		} finally {
 			VirtualInputState.setHeldMouseButton(-1);
 		}
@@ -52,6 +55,26 @@ public final class VirtualInput {
 				access.setVirtualHoveredSlot(access.findVirtualSlot(x, y));
 			}
 		}
+	}
+
+	/** Dispatches a held-button drag through the same screen hooks Minecraft uses for accumulated mouse movement. */
+	public static boolean drag(Screen screen, double x, double y, int button, double deltaX, double deltaY) {
+		if (VirtualInputState.heldMouseButton() != button) {
+			throw new IllegalStateException("Virtual mouse button " + button + " is not held");
+		}
+		return VirtualInputState.withModifiers(0, () -> {
+			move(x, y);
+			MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
+			boolean handled = ClientHooks.onScreenMouseDragPre(screen, event, deltaX, deltaY);
+			if (!handled) {
+				handled = screen.mouseDragged(event, deltaX, deltaY);
+				if (!handled) {
+					ClientHooks.onScreenMouseDragPost(screen, event, deltaX, deltaY);
+				}
+			}
+			screen.afterMouseMove();
+			return handled;
+		});
 	}
 
 	public static void clearHover() {

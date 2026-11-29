@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 2,
+  "suiteId": "storage-shulker-preview",
+  "requires": [],
+  "isolation": "testCell",
+  "tests": [
+    {
+      "id": "fresh-netherite-shulker-preview-drag-does-not-allocate-storage",
+      "tags": ["maintain4252", "shulker", "preview", "drag", "runtime"],
+      "timeoutTicks": 500,
+      "steps": [
+        {"id":"table","action":"fixture.block.set","args":{"block":"minecraft:crafting_table","offset":[2,0,-2]}},
+        {"id":"diamond-shulker","action":"player.setInventorySlot","args":{"slot":9,"item":"sophisticatedstorage:diamond_shulker_box","count":1}},
+        {"id":"netherite","action":"player.setInventorySlot","args":{"slot":10,"item":"minecraft:netherite_ingot","count":1}},
+        {"id":"marker","action":"player.setInventorySlot","args":{"slot":13,"item":"minecraft:diamond","count":7}},
+        {"id":"select-empty","action":"player.selectHotbarSlot","args":{"slot":1}},
+        {"id":"open-table","action":"player.useTargetBlock"},
+        {"id":"crafting","action":"await.vanillaMenu","args":{"kind":"crafting","saveAs":"crafting"}},
+        {"id":"pick-shulker","action":"menu.clickVanillaSlot","args":{"slot":10}},
+        {"id":"put-shulker","action":"menu.clickVanillaSlot","args":{"slot":1}},
+        {"id":"pick-netherite","action":"menu.clickVanillaSlot","args":{"slot":11}},
+        {"id":"put-netherite","action":"menu.clickVanillaSlot","args":{"slot":2}},
+        {"id":"take-result","action":"menu.clickVanillaSlot","args":{"slot":0}},
+        {"id":"store-result","action":"menu.clickVanillaSlot","args":{"slot":37}},
+        {"id":"one-before-fresh-drag","action":"assert.inventoryCount","args":{"target":"player","item":"sophisticatedstorage:netherite_shulker_box","count":1,"client":true}},
+        {"id":"fresh-before-drag","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box"}},
+        {"id":"drag-over-marker","action":"menu.dragVanillaSlot","args":{"source":37,"target":14,"frames":3,"releaseAtSource":true}},
+        {"id":"return-after-first-drag","action":"menu.clickVanillaSlot","args":{"slot":37}},
+        {"id":"fresh-after-first-drag","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box"}},
+        {"id":"drag-over-marker-again","action":"menu.dragVanillaSlot","args":{"source":37,"target":14,"frames":4,"releaseAtSource":true}},
+        {"id":"return-after-repeated-drag","action":"menu.clickVanillaSlot","args":{"slot":37}},
+        {"id":"fresh-after-repeated-drag","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box"}},
+        {"id":"one-after-fresh-drag","action":"assert.inventoryCount","args":{"target":"player","item":"sophisticatedstorage:netherite_shulker_box","count":1,"client":true}},
+        {"id":"marker-still-player","action":"assert.inventoryCount","args":{"target":"player","item":"minecraft:diamond","count":7,"client":true}},
+        {"id":"close-table","action":"menu.close"},
+        {"id":"closed","action":"await.menuClosed"},
+        {"id":"open-inventory","action":"player.openInventory"},
+        {"id":"pick-marker","action":"menu.clickPlayerInventorySlot","args":{"slot":13,"awaitServer":true}},
+        {"id":"stash-marker","action":"menu.clickPlayerInventorySlot","args":{"slot":0,"button":1}},
+        {"id":"stored-once","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box","uuid":true,"marker":"minecraft:diamond","markerCount":7}},
+        {"id":"one-after-used","action":"assert.inventoryCount","args":{"target":"player","item":"sophisticatedstorage:netherite_shulker_box","count":1,"client":true}},
+        {"id":"marker-consumed","action":"assert.inventoryCount","args":{"target":"player","item":"minecraft:diamond","count":0,"client":true}},
+        {"id":"close-inventory-for-initialized-drag","action":"menu.close"},
+        {"id":"inventory-closed-for-initialized-drag","action":"await.menuClosed"},
+        {"id":"initialized-preview-marker","action":"player.setInventorySlot","args":{"slot":13,"item":"minecraft:cobblestone","count":1}},
+        {"id":"open-table-for-initialized-drag","action":"player.useTargetBlock"},
+        {"id":"crafting-for-initialized-drag","action":"await.vanillaMenu","args":{"kind":"crafting","saveAs":"initialized-crafting"}},
+        {"id":"drag-initialized-over-marker","action":"menu.dragVanillaSlot","args":{"source":37,"target":14,"frames":3,"releaseAtSource":true}},
+        {"id":"return-after-initialized-drag","action":"menu.clickVanillaSlot","args":{"slot":37}},
+        {"id":"close-initialized-drag-table","action":"menu.close"},
+        {"id":"initialized-drag-table-closed","action":"await.menuClosed"},
+        {"id":"open-inventory-after-initialized-drag","action":"player.openInventory"},
+        {"id":"stored-after-initialized-drag","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box","uuid":true,"marker":"minecraft:diamond","markerCount":7}},
+        {"id":"one-after-initialized-drag","action":"assert.inventoryCount","args":{"target":"player","item":"sophisticatedstorage:netherite_shulker_box","count":1,"client":true}},
+        {"id":"close-inventory","action":"menu.close"},
+        {"id":"inventory-closed","action":"await.menuClosed"},
+        {"id":"clear-placement-target","action":"fixture.block.set","args":{"block":"minecraft:air","offset":[2,0,-2]}},
+        {"id":"select-crafted-shulker","action":"player.selectHotbarSlot","args":{"slot":0}},
+        {"id":"place-stashed-shulker","action":"player.placeHeldBlock"},
+        {"id":"placed-stashed-shulker","action":"await.storageBlock"}
+      ]
+    },
+    {
+      "id": "drag-vanilla-slot-action-executes-and-cleans-up",
+      "tags": ["maintain4252", "runtimeConformance", "action-conformance", "cleanup"],
+      "timeoutTicks": 200,
+      "steps": [
+        {"id":"table","action":"fixture.block.set","args":{"block":"minecraft:crafting_table","offset":[2,0,-2]}},
+        {"id":"input","action":"player.setInventorySlot","args":{"slot":9,"item":"minecraft:cobblestone","count":1}},
+        {"id":"select-empty","action":"player.selectHotbarSlot","args":{"slot":1}},
+        {"id":"open","action":"player.useTargetBlock"},
+        {"id":"crafting","action":"await.vanillaMenu","args":{"kind":"crafting","saveAs":"crafting"}},
+        {"id":"pick-up-source","action":"menu.clickVanillaSlot","args":{"slot":10}},
+        {"id":"drag","action":"menu.dragVanillaSlot","args":{"source":10,"target":1,"frames":2,"releaseAtSource":false}},
+        {"id":"recover-target-contribution","action":"menu.clickVanillaSlot","args":{"slot":1}},
+        {"id":"return-carried-item","action":"menu.clickVanillaSlot","args":{"slot":10}},
+        {"id":"source-restored","action":"assert.inventoryCount","args":{"target":"player","item":"minecraft:cobblestone","count":1,"client":true}},
+        {"id":"close","action":"menu.close"},
+        {"id":"closed","action":"await.menuClosed"}
+      ]
+    },
+    {
+      "id": "shulker-preview-observes-fresh-server-and-client-state",
+      "tags": ["maintain4252", "runtimeConformance", "action-conformance", "repeatability"],
+      "timeoutTicks": 100,
+      "steps": [
+        {"id":"fresh-shulker","action":"player.setInventorySlot","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box","count":1}},
+        {"id":"observed","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box"}},
+        {"id":"observed-again","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box"}}
+      ]
+    },
+    {
+      "id": "shulker-preview-state-action-rejects-wrong-item",
+      "tags": ["maintain4252", "runtimeConformance", "action-conformance", "negative"],
+      "timeoutTicks": 100,
+      "steps": [
+        {"id":"cobblestone","action":"player.setInventorySlot","args":{"slot":0,"item":"minecraft:cobblestone","count":1}},
+        {"id":"wrong-item","action":"assert.shulkerPreviewState","args":{"slot":0,"item":"sophisticatedstorage:netherite_shulker_box","timeoutTicks":1},"expectFailure":"client stack is not one sophisticatedstorage:netherite_shulker_box"}
+      ]
+    },
+    {
+      "id": "drag-vanilla-slot-rejects-closed-screen",
+      "tags": ["maintain4252", "runtimeConformance", "action-conformance", "negative"],
+      "timeoutTicks": 100,
+      "steps": [
+        {"id":"drag-closed","action":"menu.dragVanillaSlot","args":{"source":10,"target":11},"expectFailure":"A real crafting screen is not active"}
+      ]
+    },
+    {
+      "id": "drag-vanilla-slot-cleanup-restores-baseline",
+      "tags": ["maintain4252", "runtimeConformance", "cleanup"],
+      "timeoutTicks": 100,
+      "steps": [
+        {"id":"baseline","action":"assert.playerInventoryBaseline"},
+        {"id":"closed","action":"await.menuClosed"}
+      ]
+    }
+  ]
+}

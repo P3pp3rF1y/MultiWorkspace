@@ -22,6 +22,7 @@ class SelectedResourceBindingTest {
 			linked-storage-controller-lifecycle linked-storage-fluid-lock linked-storage-inception
 			linked-storage-interoperability linked-storage-menu linked-storage-mob-catcher
 			linked-storage-resources linked-storage-restart linked-storage-settings moving-linked-storage reliquary-resurrection storage-menu
+			storage-shulker-preview
 			""").trim().split("\\s+");
 
 	@Test
@@ -39,7 +40,7 @@ class SelectedResourceBindingTest {
 						"storage-tanks-create.json", "storage-tanks-inmotion.json"),
 				entries.stream().filter(entry -> Arrays.stream(SELECTED).noneMatch(id -> entry.equals(id + ".json")))
 						.collect(java.util.stream.Collectors.toSet()));
-		assertEquals(36, entries.size());
+		assertEquals(37, entries.size());
 		assertEquals(18, JsonParser.parseString(resource("backpack-menu.json")).getAsJsonObject().getAsJsonArray("tests").size());
 		assertEquals(2, JsonParser.parseString(resource("storage-menu.json")).getAsJsonObject().getAsJsonArray("tests").size());
 	}
@@ -85,7 +86,7 @@ class SelectedResourceBindingTest {
 				assertEquals(json.getAsJsonArray("tests").size(), suite.tests().size(), id);
 			}
 		}
-		assertEquals(18, SELECTED.length);
+		assertEquals(19, SELECTED.length);
 		assertEquals(cases, selectedCases.size());
 		assertTrue(cases >= 60);
 		assertTrue(fixtures >= 9);
