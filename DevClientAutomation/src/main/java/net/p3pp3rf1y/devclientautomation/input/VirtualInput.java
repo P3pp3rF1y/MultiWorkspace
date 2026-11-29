@@ -31,8 +31,11 @@ public final class VirtualInput {
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		try {
-			VirtualInputState.withVirtualMousePress(
-					() -> ((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 0, 0));
+			VirtualInputState.withModifiers(0, () -> {
+				VirtualInputState.withVirtualMousePress(
+						() -> ((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 0, 0));
+				return null;
+			});
 		} finally {
 			VirtualInputState.setHeldMouseButton(-1);
 		}
@@ -62,6 +65,25 @@ public final class VirtualInput {
 		if (screen.getSlotUnderMouse() != slot) {
 			throw new IllegalStateException("Virtual input did not hit menu slot " + menuSlot);
 		}
+	}
+
+	/** Deliver held-button motion through the same Forge screen hooks as physical mouse movement. */
+	public static boolean drag(Screen screen, double x, double y, int button, double deltaX, double deltaY) {
+		if (VirtualInputState.heldMouseButton() != button) {
+			throw new IllegalStateException("Virtual mouse drag requires the held button");
+		}
+		return VirtualInputState.withModifiers(0, () -> {
+			move(x, y);
+			boolean handled = ForgeHooksClient.onScreenMouseDragPre(screen, x, y, button, deltaX, deltaY);
+			if (!handled) {
+				handled = screen.mouseDragged(x, y, button, deltaX, deltaY);
+				if (!handled) {
+					ForgeHooksClient.onScreenMouseDragPost(screen, x, y, button, deltaX, deltaY);
+				}
+			}
+			screen.afterMouseMove();
+			return handled;
+		});
 	}
 
 	public static boolean click(Screen screen, double x, double y, int button, int modifiers) {

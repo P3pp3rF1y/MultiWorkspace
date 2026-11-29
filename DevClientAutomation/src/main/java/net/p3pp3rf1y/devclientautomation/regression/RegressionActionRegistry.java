@@ -39,10 +39,12 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerInventor
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBarrelAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSettingsSelectionAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertShulkerPreviewStateAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSortModeAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertStorageResourcesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUnlinkedMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUpgradeSlotAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertVanillaMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitBackpackBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitItemEntityAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitMenuAction;
@@ -67,6 +69,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.ClickSortControlActi
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickStorageMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickStorageSettingsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickUpgradeSlotAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ClickVanillaMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.CloseMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ConfigureBackpackDepositAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ConfigureBackpackFilterAction;
@@ -81,6 +84,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.CreateLockToolAction
 import net.p3pp3rf1y.devclientautomation.regression.actions.CreateMainHandItemAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DestroyMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DragInventoryInteractionGroupAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.DragVanillaMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionAutomationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionFrontAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.FillBackpackAction;
@@ -121,6 +125,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.ResetPlayerAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ResetRegionAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RestoreMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ScanFixtureControllerAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.SelectHotbarSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SendChatCommandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SendPlayerCommandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetBackpackStorageSlotAction;
@@ -256,6 +261,11 @@ public final class RegressionActionRegistry {
 		register(new SetPlayerGameModeAction());
 		register(new AwaitPlayerCraftingResultAction());
 		register(new ClickPlayerInventorySlotAction());
+		register(new ClickVanillaMenuSlotAction());
+		register(new DragVanillaMenuSlotAction());
+		register(new AssertShulkerPreviewStateAction());
+		register(new AssertVanillaMenuSlotAction());
+		register(new SelectHotbarSlotAction());
 		register(new SetBackpackStorageSlotAction());
 		register(new ConfigureBackpackFilterAction());
 		register(new ConfigureBackpackDepositAction());
@@ -579,6 +589,11 @@ public final class RegressionActionRegistry {
 			player.openInventory
 			fixture.player.setGameMode
 			menu.clickPlayerInventorySlot
+			menu.clickVanillaSlot
+			menu.dragVanillaSlot
+			assert.shulkerPreviewState
+			assert.vanillaMenuSlot
+			player.selectHotbarSlot
 			menu.clickStorageSlot
 			menu.clickUpgradeSlot
 			menu.openUpgradeTab
