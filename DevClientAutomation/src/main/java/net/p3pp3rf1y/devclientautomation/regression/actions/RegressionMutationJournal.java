@@ -67,6 +67,10 @@ public final class RegressionMutationJournal {
 	private static final String GROUP_ID_TAG = "group";
 	private static final String PRIMARY_ENDPOINT_ID_TAG = "primary";
 	private static final String CREATED_TANK_GROUPS_TAG = "createdTankGroups";
+	private static final String EXTERNAL_RESOURCES_TAG = "externalResources";
+	private static final String EXTERNAL_RESOURCE_TYPE_TAG = "type";
+	private static final String EXTERNAL_RESOURCE_STATE_TAG = "state";
+	private static final Map<ResourceLocation, ExternalResourceCleaner> EXTERNAL_RESOURCE_CLEANERS = new LinkedHashMap<>();
 	private final Path path;
 	private final String runId;
 	private final Map<String, CompoundTag> blocks = new LinkedHashMap<>();
@@ -75,6 +79,7 @@ public final class RegressionMutationJournal {
 	private final Map<UUID, CompoundTag> pendingStorageSpawns = new LinkedHashMap<>();
 	private final Map<String, CompoundTag> gameRules = new LinkedHashMap<>();
 	private final Map<UUID, CompoundTag> createdTankGroups = new LinkedHashMap<>();
+	private final Map<UUID, CompoundTag> externalResources = new LinkedHashMap<>();
 	// ConfigValue.set only changes this process; normal cleanup restores it and a restart reloads the file value.
 	@Nullable
 	private Boolean storageDropPacked;
@@ -93,6 +98,41 @@ public final class RegressionMutationJournal {
 	private RegressionMutationJournal(Path path, String runId) {
 		this.path = path;
 		this.runId = runId;
+	}
+
+	public static void registerExternalResourceCleaner(ResourceLocation type, ExternalResourceCleaner cleaner) {
+		EXTERNAL_RESOURCE_CLEANERS.put(type, cleaner);
+	}
+
+	public UUID recordExternalResource(ResourceLocation type, CompoundTag state) {
+		UUID id = UUID.randomUUID();
+		CompoundTag envelope = new CompoundTag();
+		envelope.putUUID("id", id);
+		envelope.putString(EXTERNAL_RESOURCE_TYPE_TAG, type.toString());
+		envelope.put(EXTERNAL_RESOURCE_STATE_TAG, state.copy());
+		externalResources.put(id, envelope);
+		try {
+			persist();
+		} catch (RuntimeException e) {
+			externalResources.remove(id);
+			throw e;
+		}
+		return id;
+	}
+
+	public void updateExternalResource(UUID id, CompoundTag state) {
+		CompoundTag envelope = externalResources.get(id);
+		if (envelope == null) {
+			throw new IllegalStateException("Unknown external resource " + id);
+		}
+		CompoundTag previous = envelope.getCompound(EXTERNAL_RESOURCE_STATE_TAG).copy();
+		envelope.put(EXTERNAL_RESOURCE_STATE_TAG, state.copy());
+		try {
+			persist();
+		} catch (RuntimeException e) {
+			envelope.put(EXTERNAL_RESOURCE_STATE_TAG, previous);
+			throw e;
+		}
 	}
 
 	public static RegressionMutationJournal open(ServerPlayer player, String runId) {
@@ -418,6 +458,7 @@ public final class RegressionMutationJournal {
 	}
 
 	private void restore(ServerPlayer player, @Nullable BlockPos support, boolean restorePlayerState, boolean clearJournal) {
+		restoreExternalResources(player);
 		List<String> failures = new ArrayList<>();
 		if (storageDropPacked != null) {
 			Config.COMMON.dropPacked.set(storageDropPacked);
@@ -456,6 +497,25 @@ public final class RegressionMutationJournal {
 		}
 		if (clearJournal) {
 			clearJournal();
+		}
+	}
+
+	private void restoreExternalResources(ServerPlayer player) {
+		for (UUID id : new ArrayList<>(externalResources.keySet())) {
+			CompoundTag envelope = externalResources.get(id);
+			ResourceLocation type = ResourceLocation.parse(envelope.getString(EXTERNAL_RESOURCE_TYPE_TAG));
+			ExternalResourceCleaner cleaner = EXTERNAL_RESOURCE_CLEANERS.get(type);
+			if (cleaner == null) {
+				throw new IllegalStateException("No external resource cleaner registered for " + type);
+			}
+			cleaner.clean(player, envelope.getCompound(EXTERNAL_RESOURCE_STATE_TAG).copy(), state -> updateExternalResource(id, state));
+			externalResources.remove(id);
+			try {
+				persist();
+			} catch (RuntimeException e) {
+				externalResources.put(id, envelope);
+				throw e;
+			}
 		}
 	}
 
@@ -607,6 +667,11 @@ public final class RegressionMutationJournal {
 				CompoundTag group = groups.getCompound(i);
 				journal.createdTankGroups.put(group.getUUID(GROUP_ID_TAG), group);
 			}
+			ListTag external = root.getList(EXTERNAL_RESOURCES_TAG, 10);
+			for (int i = 0; i < external.size(); i++) {
+				CompoundTag envelope = external.getCompound(i);
+				journal.externalResources.put(envelope.getUUID("id"), envelope);
+			}
 			ListTag gameRuleList = root.getList("gameRules", 10);
 			for (int i = 0; i < gameRuleList.size(); i++) {
 				CompoundTag entry = gameRuleList.getCompound(i);
@@ -655,6 +720,9 @@ public final class RegressionMutationJournal {
 		ListTag groups = new ListTag();
 		createdTankGroups.values().forEach(groups::add);
 		root.put(CREATED_TANK_GROUPS_TAG, groups);
+		ListTag external = new ListTag();
+		externalResources.values().forEach(external::add);
+		root.put(EXTERNAL_RESOURCES_TAG, external);
 		writeTag(path, root);
 	}
 

@@ -10,6 +10,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.p3pp3rf1y.devclientautomation.DevClientAutomation;
 import net.p3pp3rf1y.devclientautomation.demo.DemoCommand;
+import net.p3pp3rf1y.devclientautomation.init.ModCompat;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionCoordinator;
 import net.p3pp3rf1y.devclientautomation.scenarios.backpacks.BackpackLinkedStoragePerformanceRegression;
@@ -23,6 +24,7 @@ public final class NeoForgeAutomationBootstrap {
 		NeoForge.EVENT_BUS.addListener(this::clientTick);
 		DemoCommand.init();
 		BackpackLinkedStoragePerformanceRegression.init();
+		ModCompat.register();
 		RegressionCoordinator.init();
 	}
 

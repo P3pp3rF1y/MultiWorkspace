@@ -82,6 +82,13 @@ repositories {
             includeGroup "dev.emi"
         }
     }
+    maven {
+        url = "https://maven.ryanhcode.dev/releases"
+        content {
+            includeGroup "dev.ryanhcode.sable"
+            includeGroup "dev.ryanhcode.sable-companion"
+        }
+    }
 }
 
 base {
@@ -158,6 +165,12 @@ dependencies {
     compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
     compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+    compileOnly("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${project(':workspace').sable_version}") {
+        transitive = false
+    }
+    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${project(':workspace').sable_companion_version}") {
+        transitive = false
+    }
     testImplementation 'com.google.code.gson:gson:2.10.1'
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.11.+'
     testImplementation 'org.junit.jupiter:junit-jupiter-params:5.11.+'

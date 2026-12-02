@@ -217,7 +217,8 @@ public final class RegressionCoordinator {
 	}
 
 	private static boolean isAvailable(String requirement) {
-		return RUNTIME_CAPABILITIES.contains(requirement) || ModList.get().isLoaded(requirement);
+		return RUNTIME_CAPABILITIES.contains(requirement) || (requirement.equals(DisposableRuntime.CAPABILITY) && DisposableRuntime.isActive())
+				|| ModList.get().isLoaded(requirement);
 	}
 
 	private static List<RegressionStep> executionSteps(RegressionTest test) {
