@@ -226,6 +226,11 @@ minecraft {
             if (findProperty('dev_client_regression_game_directory')) {
                 workingDirectory file(findProperty('dev_client_regression_game_directory').toString())
             }
+            if (findProperty('dev_client_disposable_runtime_directory')) {
+                property 'devclientautomation.disposableRuntimeDirectory', findProperty('dev_client_disposable_runtime_directory').toString()
+                property 'devclientautomation.disposableRuntimeId', findProperty('dev_client_disposable_runtime_id').toString()
+                property 'devclientautomation.disposableWorldName', findProperty('dev_client_disposable_world_name').toString()
+            }
         }
 
         server {

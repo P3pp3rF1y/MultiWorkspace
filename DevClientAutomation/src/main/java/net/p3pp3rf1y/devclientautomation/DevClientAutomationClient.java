@@ -85,6 +85,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.ForgeRegistries;
+import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
 import net.p3pp3rf1y.devclientautomation.demo.DemoCommand;
 import net.p3pp3rf1y.devclientautomation.demo.PresentationNativeInput;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
@@ -92,6 +93,7 @@ import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
 import net.p3pp3rf1y.devclientautomation.mixin.SoundEngineAccess;
 import net.p3pp3rf1y.devclientautomation.mixin.SoundManagerAccess;
 import net.p3pp3rf1y.devclientautomation.recipeviewer.RecipeViewerAutomationManager;
+import net.p3pp3rf1y.devclientautomation.regression.DisposableRuntime;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionCoordinator;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionEndpoints;
 import net.p3pp3rf1y.devclientautomation.scenarios.backpacks.BackpackLinkedStoragePerformanceRegression;
@@ -611,10 +613,17 @@ public class DevClientAutomationClient {
 			String body = readBody(exchange);
 			try {
 				String worldName = extractString(body, "worldName").or(() -> extractString(body, "buttonText")).orElse(AUTOMATION_WORLD_NAME);
+				if (!AUTOMATION_WORLD_NAME.equals(worldName) && !DisposableRuntime.isConfiguredWorldName(worldName)) {
+					sendJson(exchange, "{\"ok\":false,\"error\":\"Only the automation world can be loaded\"}");
+					return;
+				}
 				boolean autoConfirmExperimental = extractBoolean(body, "autoConfirmExperimental").orElse(true);
 				long timeoutMs = extractLong(body, "timeoutMs").orElse(180_000L);
+				if (timeoutMs <= 0L) {
+					throw new IllegalArgumentException("timeoutMs must be positive");
+				}
 
-				String loadResult = runOnClient(() -> loadOrCreateAutomationWorld(worldName));
+				String loadResult = AutomationRuntime.runOnClient(() -> loadOrCreateAutomationWorld(worldName), Duration.ofMillis(timeoutMs));
 				if (!loadResult.contains("\"ok\":true")) {
 					sendJson(exchange, loadResult);
 					return;

@@ -20,6 +20,10 @@ public final class AutomationRuntime {
 	}
 
 	public static <T> T runOnClient(Supplier<T> supplier) {
+		return runOnClient(supplier, TASK_TIMEOUT);
+	}
+
+	public static <T> T runOnClient(Supplier<T> supplier, Duration timeout) {
 		CompletableFuture<T> future = new CompletableFuture<>();
 		Minecraft.getInstance().execute(() -> {
 			try {
@@ -28,7 +32,7 @@ public final class AutomationRuntime {
 				future.completeExceptionally(t);
 			}
 		});
-		return await(future, "client");
+		return waitForTask(future, timeout, "client");
 	}
 
 	public static <T> T runOnServer(Function<ServerPlayer, T> function) {
@@ -53,19 +57,22 @@ public final class AutomationRuntime {
 				future.completeExceptionally(t);
 			}
 		});
-		return await(future, "server");
+		return waitForTask(future, TASK_TIMEOUT, "server");
 	}
 
-	private static <T> T await(CompletableFuture<T> future, String side) {
+	static <T> T waitForTask(CompletableFuture<T> future, Duration timeout, String side) {
+		if (timeout.isZero() || timeout.isNegative()) {
+			throw new IllegalArgumentException(side + " task timeout must be positive");
+		}
 		try {
-			return future.get(TASK_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+			return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException("Interrupted while waiting for " + side + " task", e);
 		} catch (ExecutionException e) {
 			throw new IllegalStateException("Failed to run " + side + " task: " + e.getCause(), e.getCause());
 		} catch (TimeoutException e) {
-			throw new IllegalStateException("Timed out waiting for " + side + " task", e);
+			throw new IllegalStateException("Timed out waiting for " + side + " task after " + timeout.toMillis() + " ms", e);
 		}
 	}
 

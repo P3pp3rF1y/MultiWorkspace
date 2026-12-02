@@ -37,7 +37,8 @@ public final class RegressionCoordinator {
 	private static final String SUITE_INDEX_RESOURCE = "/devclientautomation/regressions/index.json";
 	private static final Set<String> RUNTIME_CAPABILITIES = Set.of("minecraft:client");
 	private static boolean hasCapability(String requirement) {
-		return RUNTIME_CAPABILITIES.contains(requirement) || ModList.get().isLoaded(requirement);
+		return RUNTIME_CAPABILITIES.contains(requirement) || (requirement.equals(DisposableRuntime.CAPABILITY) && DisposableRuntime.isActive())
+				|| ModList.get().isLoaded(requirement);
 	}
 	private static final RegressionActionRegistry ACTIONS = new RegressionActionRegistry();
 	private static RegressionCoordinator instance;

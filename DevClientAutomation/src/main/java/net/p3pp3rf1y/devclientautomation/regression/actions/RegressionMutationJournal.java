@@ -62,6 +62,9 @@ public final class RegressionMutationJournal {
 	private final Map<UUID, CompoundTag> pendingStorageSpawns = new LinkedHashMap<>();
 	private final Map<String, CompoundTag> gameRules = new LinkedHashMap<>();
 	private final Map<UUID, CompoundTag> createdTankGroups = new LinkedHashMap<>();
+	private static final String EXTERNAL_RESOURCES_TAG = "externalResources";
+	private static final Map<ResourceLocation, ExternalResourceCleaner> EXTERNAL_RESOURCE_CLEANERS = new LinkedHashMap<>();
+	private final Map<UUID, CompoundTag> externalResources = new LinkedHashMap<>();
 	// ConfigValue.set only changes this process; normal cleanup restores it and a restart reloads the file value.
 	@Nullable
 	private Boolean storageDropPacked;
@@ -77,6 +80,41 @@ public final class RegressionMutationJournal {
 	private RegressionMutationJournal(Path path, String runId) {
 		this.path = path;
 		this.runId = runId;
+	}
+
+	public static void registerExternalResourceCleaner(ResourceLocation type, ExternalResourceCleaner cleaner) {
+		EXTERNAL_RESOURCE_CLEANERS.put(type, cleaner);
+	}
+
+	public UUID recordExternalResource(ResourceLocation type, CompoundTag state) {
+		UUID id = UUID.randomUUID();
+		CompoundTag envelope = new CompoundTag();
+		envelope.putUUID("id", id);
+		envelope.putString("type", type.toString());
+		envelope.put("state", state.copy());
+		externalResources.put(id, envelope);
+		try {
+			persist();
+		} catch (RuntimeException e) {
+			externalResources.remove(id);
+			throw e;
+		}
+		return id;
+	}
+
+	public void updateExternalResource(UUID id, CompoundTag state) {
+		CompoundTag envelope = externalResources.get(id);
+		if (envelope == null) {
+			throw new IllegalStateException("Unknown external resource " + id);
+		}
+		CompoundTag previous = envelope.getCompound("state").copy();
+		envelope.put("state", state.copy());
+		try {
+			persist();
+		} catch (RuntimeException e) {
+			envelope.put("state", previous);
+			throw e;
+		}
 	}
 
 	public static RegressionMutationJournal open(ServerPlayer player, String runId) {
@@ -413,6 +451,7 @@ public final class RegressionMutationJournal {
 	}
 
 	private void restore(ServerPlayer player, BlockPos support, CompoundTag playerSnapshot, CompoundTag playerConditions, boolean clearJournal) {
+		restoreExternalResources(player);
 		List<String> failures = new ArrayList<>();
 		if (storageDropPacked != null) {
 			Config.COMMON.dropPacked.set(storageDropPacked);
@@ -491,6 +530,25 @@ public final class RegressionMutationJournal {
 		}
 		if (clearJournal) {
 			clearJournal();
+		}
+	}
+
+	private void restoreExternalResources(ServerPlayer player) {
+		for (UUID id : new ArrayList<>(externalResources.keySet())) {
+			CompoundTag envelope = externalResources.get(id);
+			ResourceLocation type = new ResourceLocation(envelope.getString("type"));
+			ExternalResourceCleaner cleaner = EXTERNAL_RESOURCE_CLEANERS.get(type);
+			if (cleaner == null) {
+				throw new IllegalStateException("No external resource cleaner registered for " + type);
+			}
+			cleaner.clean(player, envelope.getCompound("state").copy(), state -> updateExternalResource(id, state));
+			externalResources.remove(id);
+			try {
+				persist();
+			} catch (RuntimeException e) {
+				externalResources.put(id, envelope);
+				throw e;
+			}
 		}
 	}
 
@@ -596,6 +654,11 @@ public final class RegressionMutationJournal {
 				CompoundTag group = groups.getCompound(i);
 				journal.createdTankGroups.put(group.getUUID("group"), group);
 			}
+			ListTag external = root.getList(EXTERNAL_RESOURCES_TAG, 10);
+			for (int i = 0; i < external.size(); i++) {
+				CompoundTag envelope = external.getCompound(i);
+				journal.externalResources.put(envelope.getUUID("id"), envelope);
+			}
 			return journal;
 		} catch (IOException e) {
 			throw new IllegalStateException("Could not read recovery journal " + path, e);
@@ -639,6 +702,9 @@ public final class RegressionMutationJournal {
 		ListTag groups = new ListTag();
 		createdTankGroups.values().forEach(groups::add);
 		root.put("createdTankGroups", groups);
+		ListTag external = new ListTag();
+		externalResources.values().forEach(external::add);
+		root.put(EXTERNAL_RESOURCES_TAG, external);
 		writeTag(path, root);
 	}
 

@@ -67,6 +67,17 @@ minecraft {
 
 sourceSets.main.resources.srcDir 'src/generated/resources'
 
+// Sable publishes no Forge 1.20.1 API; keep integration source available without linking an incompatible 1.21.1 binary.
+sourceSets.main.java.exclude(
+        'net/p3pp3rf1y/devclientautomation/compat/sable/SablePlotOccupancy.java',
+        'net/p3pp3rf1y/devclientautomation/compat/sable/SableRegressionCompat.java',
+        'net/p3pp3rf1y/devclientautomation/compat/sable/SableSubLevelCleaner.java',
+        'net/p3pp3rf1y/devclientautomation/init/ModCompat.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/AssertSableTankAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/SableAssembleAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/SableAssembleAreaAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/SableAssembleConnectedAction.java')
+
 tasks.register('generateModMetadata', ProcessResources) {
     def replaceProperties = [
             minecraft_version_range: minecraft_version_range,

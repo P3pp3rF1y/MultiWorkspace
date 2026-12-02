@@ -15,11 +15,25 @@ param(
     [string]$GameDirectory = "",
     [string]$OptionsSeed = "",
     [ValidateSet("", "emi", "jei", "rei", "none")]
-    [string]$RecipeViewer = ""
+    [string]$RecipeViewer = "",
+    [string]$DisposableRuntimeDirectory = ""
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\client-lifecycle.ps1"
+
+if (-not [string]::IsNullOrWhiteSpace($DisposableRuntimeDirectory)) {
+    if (-not [System.IO.Path]::IsPathFullyQualified($DisposableRuntimeDirectory)) {
+        throw 'DisposableRuntimeDirectory must be an absolute path.'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($GameDirectory) -or -not [string]::IsNullOrWhiteSpace($OptionsSeed)) {
+        throw 'DisposableRuntimeDirectory owns its game directory and options; omit GameDirectory and OptionsSeed.'
+    }
+    $GameDirectory = $DisposableRuntimeDirectory
+    if (Test-Path -LiteralPath $GameDirectory) {
+        throw "DisposableRuntimeDirectory must not already exist: $GameDirectory"
+    }
+}
 
 $discoveryPaths = @(
     (Join-Path $WorkspaceRoot "workspace\run\regressionClient\dev-client-automation.json"),
@@ -29,8 +43,9 @@ $discoveryPaths = @(
 $defaultDiscoveryPaths = $discoveryPaths
 if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) {
     $gamePath = [System.IO.Path]::GetFullPath($GameDirectory)
-    if (-not $gamePath.StartsWith(([System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot 'build')) + [System.IO.Path]::DirectorySeparatorChar),
-            [System.StringComparison]::OrdinalIgnoreCase)) {
+    if ([string]::IsNullOrWhiteSpace($DisposableRuntimeDirectory) -and
+            -not $gamePath.StartsWith(([System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot 'build')) + [System.IO.Path]::DirectorySeparatorChar),
+                [System.StringComparison]::OrdinalIgnoreCase)) {
         throw 'Isolated game directory must be beneath workspace/build.'
     }
     if (-not [string]::IsNullOrWhiteSpace($OptionsSeed)) {
@@ -47,8 +62,8 @@ if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) {
 foreach ($discoveryPath in @($defaultDiscoveryPaths + $discoveryPaths | Select-Object -Unique)) {
     Assert-ClientLaunchAvailable -DiscoveryPath $discoveryPath
 }
-if ($PreflightOnly) { return [pscustomobject]@{ ok = $true; discoveryPaths = $discoveryPaths; launched = $false } }
-
+$runtimeId = $null
+$runtimeWorldName = $WorldName
 if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) {
     if (-not (Test-Path -LiteralPath $gamePath)) {
         $null = New-Item -ItemType Directory -Path $gamePath -Force
@@ -56,6 +71,21 @@ if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) {
     if (-not [string]::IsNullOrWhiteSpace($OptionsSeed)) {
         Copy-Item -LiteralPath $seedPath -Destination $destination
     }
+    if (-not [string]::IsNullOrWhiteSpace($DisposableRuntimeDirectory)) {
+        $runtimeId = [guid]::NewGuid().ToString()
+        $runtimeWorldName = "$WorldName $runtimeId"
+        Set-Content -LiteralPath (Join-Path $gamePath 'options.txt') -Value 'onboardAccessibility:false' -Encoding utf8 -NoNewline
+        [ordered]@{
+            id = $runtimeId
+            path = $gamePath
+            worldName = $runtimeWorldName
+            state = 'active'
+        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $gamePath 'dev-client-disposable-runtime.json') -Encoding utf8 -NoNewline
+    }
+}
+
+if ($PreflightOnly) {
+    return [pscustomobject]@{ ok = $true; discoveryPaths = $discoveryPaths; discoveryPath = $discoveryPaths[0]; launched = $false }
 }
 
 foreach ($discoveryPath in $discoveryPaths) {
@@ -75,11 +105,27 @@ if (-not [string]::IsNullOrWhiteSpace($RecipeViewer)) {
 } elseif ($MinimalRuntime) {
     $gradleCommand = "$gradleCommand -Pdev_client_minimal_runtime=true -Pdev_client_curios_runtime=true"
 }
+if ($runtimeId) {
+    $gradleCommand = "$gradleCommand -Pdev_client_disposable_runtime_directory=`"$gamePath`" -Pdev_client_disposable_runtime_id=$runtimeId -Pdev_client_disposable_world_name=`"$runtimeWorldName`""
+}
 
 $cmdMode = if ($CloseOnExit) { '/c' } else { '/k' }
 $launcherWindowStyle = if ($ShowLauncherWindow) { 'Normal' } else { 'Minimized' }
-$launcher = Start-Process cmd.exe -ArgumentList $cmdMode, "cd /d `"$WorkspaceRoot`" && $gradleCommand" -WorkingDirectory $WorkspaceRoot -WindowStyle $launcherWindowStyle -PassThru
-$ownership = New-ClientOwnership $launcher
+$launcher = $null
+$ownership = $null
+$launchParameters = @{
+    FilePath = 'cmd.exe'
+    ArgumentList = $cmdMode, "cd /d `"$WorkspaceRoot`" && $gradleCommand"
+    WorkingDirectory = $WorkspaceRoot
+    WindowStyle = $launcherWindowStyle
+    PassThru = $true
+}
+if ($runtimeId) {
+    $logDirectory = Join-Path $gamePath 'launcher-logs'
+    $null = New-Item -ItemType Directory -Path $logDirectory -Force
+    $launchParameters.RedirectStandardOutput = Join-Path $logDirectory 'launcher.stdout.log'
+    $launchParameters.RedirectStandardError = Join-Path $logDirectory 'launcher.stderr.log'
+}
 
 function Get-BridgeDiscovery {
     foreach ($discoveryPath in $discoveryPaths) {
@@ -111,6 +157,8 @@ function Invoke-BridgeJson {
 }
 
 try {
+$launcher = Start-Process @launchParameters
+$ownership = New-ClientOwnership $launcher
 do {
     Start-Sleep -Seconds 2
     try {
@@ -164,7 +212,8 @@ if ($LoadWorld -and -not $state.playerLoaded) {
         throw "Timed out waiting for title screen before loading world."
     }
 
-    Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $WorldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 } | Out-Null
+    $worldLoad = Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $runtimeWorldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 }
+    if (-not $worldLoad.ok) { throw 'Dev-client world load request was rejected.' }
 }
 
 $ready = $false
@@ -186,7 +235,7 @@ do {
 } while ((Get-Date) -lt $deadline)
 
 if (-not $ready) {
-    throw "Timed out waiting for dev-client world/player or recipe-viewer readiness."
+    throw "Timed out waiting for dev-client world/player or recipe-viewer readiness (playerLoaded=$($state.playerLoaded), screenSimpleName=$($state.screenSimpleName))."
 }
 
 $bridgeUri = [uri]$ownership.baseUrl
@@ -201,10 +250,27 @@ $bridgeUri = [uri]$ownership.baseUrl
     recipeViewer = if ($SkipRecipeViewerReady) { $null } else { $viewerState }
 }
 } catch {
-    $cleanup = Stop-OwnedClient -Ownership $ownership -KeepClientOpen:$KeepClientOpen -WaitForRegression:$false
-    $_.Exception.Data['ClientOwnership'] = $ownership
+    if ($null -eq $ownership -and $null -ne $launcher) {
+        $errors = @()
+        try {
+            if (-not $launcher.HasExited) {
+                $launcher.Kill($true)
+                if (-not $launcher.WaitForExit(5000)) { $errors += 'Raw owned launcher did not exit within the shutdown deadline.' }
+            }
+        } catch { $errors += "Raw owned launcher cleanup: $($_.Exception.Message)" }
+        $cleanup = [pscustomobject]@{ ok = $errors.Count -eq 0; status = 'rawLauncherStopped'; rawLauncher = $true; errors = $errors }
+    } elseif ($null -ne $ownership) {
+        try {
+            $cleanup = Stop-OwnedClient -Ownership $ownership -KeepClientOpen:$KeepClientOpen -WaitForRegression:$false
+        } catch {
+            $cleanup = [pscustomobject]@{ ok = $false; status = 'error'; errors = @("Owned launcher cleanup: $($_.Exception.Message)") }
+        }
+    } else {
+        $cleanup = [pscustomobject]@{ ok = $false; status = 'error'; errors = @('Launcher ownership was not established.') }
+    }
+    if ($null -ne $ownership) { $_.Exception.Data['ClientOwnership'] = $ownership }
     $_.Exception.Data['ClientLifecycle'] = $cleanup
     if (-not $cleanup.ok) { Write-Warning "Startup cleanup failed: $($cleanup.errors -join '; ')" }
-    if ($KeepClientOpen) { Write-Warning "Keeping failed startup open for inspection (launcher PID $($ownership.launcherProcessId))." }
+    if ($KeepClientOpen -and $null -ne $ownership) { Write-Warning "Keeping failed startup open for inspection (launcher PID $($ownership.launcherProcessId))." }
     throw
 }
