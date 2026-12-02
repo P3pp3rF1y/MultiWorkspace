@@ -151,6 +151,14 @@ sourceSets.main.java.exclude(
         'net/p3pp3rf1y/devclientautomation/regression/actions/UseMountedTankAction.java'
 )
 
+['SablePlotOccupancy', 'SableRegressionCompat', 'SableSubLevelCleaner'].each {
+    sourceSets.main.java.exclude "**/compat/sable/${it}.java"
+}
+sourceSets.main.java.exclude '**/init/ModCompat.java'
+['AssertSableTankAction', 'SableAssembleAction', 'SableAssembleAreaAction', 'SableAssembleConnectedAction'].each {
+    sourceSets.main.java.exclude "**/regression/actions/${it}.java"
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }

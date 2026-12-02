@@ -141,7 +141,7 @@
       "tags": ["tank", "placement", "capability"],
       "timeoutTicks": 800,
       "steps": [
-        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank"}},
+        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank","count":9}},
         {"id":"place-1","action":"player.placeHeldBlock"},
         {"id":"height-1","action":"assert.tank","args":{"height":1,"capacity":16000}},
         {"id":"place-2","action":"player.placeHeldBlock","args":{"offset":[0,1,0]}},
@@ -372,7 +372,7 @@
       "tags":["tank","menu"],
       "timeoutTicks":700,
       "steps":[
-        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:netherite_tank"}},
+        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:netherite_tank","count":2}},
         {"id":"base","action":"player.placeHeldBlock"},
         {"id":"await-base","action":"assert.tank","args":{"height":1}},
         {"id":"top","action":"player.placeHeldBlock","args":{"offset":[0,1,0]}},
@@ -628,7 +628,7 @@
       "tags":["tank","controller","lifecycle"],
       "timeoutTicks":1000,
       "steps":[
-        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank"}},
+        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank","count":2}},
         {"id":"first","action":"player.placeHeldBlock"},
         {"id":"second","action":"player.placeHeldBlock","args":{"offset":[-1,0,1]}},
         {"id":"hold-controller","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:controller"}},
@@ -653,7 +653,7 @@
       "tags":["tank","capability"],
       "timeoutTicks":1000,
       "steps":[
-        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank"}},
+        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank","count":5}},
         {"id":"base","action":"player.placeHeldBlock"},
         {"id":"second","action":"player.placeHeldBlock","args":{"offset":[0,1,0]}},
         {"id":"third","action":"player.placeHeldBlock","args":{"offset":[0,2,0]}},

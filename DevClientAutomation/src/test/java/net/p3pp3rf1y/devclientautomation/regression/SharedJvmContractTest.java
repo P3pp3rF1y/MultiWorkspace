@@ -58,6 +58,7 @@ class SharedJvmContractTest {
 			assert.playerInventoryBaseline|1|minecraft:client
 			assert.restockBackpack|1|minecraft:client,sophisticatedbackpacks
 			assert.restockBarrel|1|minecraft:client,sophisticatedstorage
+			assert.sableTank|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			assert.settingsSelection|2|minecraft:client,sophisticatedcore
 			assert.shulkerPreviewState|1|minecraft:client,sophisticatedstorage
 			assert.sortMode|1|minecraft:client,sophisticatedcore
@@ -198,6 +199,8 @@ class SharedJvmContractTest {
 			profile.storage.compression|1|minecraft:client,sophisticatedstorage
 			recipeviewer.dropSettingsGhost|1|jei,minecraft:client
 			recipeviewer.transferRecipe|1|jei,minecraft:client
+			sable.assembleArea|1|devclientautomation:disposableRuntime,minecraft:client,sable
+			sable.assembleConnected|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			storage.linkBlock|1|minecraft:client,sophisticatedstorage
 			storage.setBlockSlot|2|minecraft:client,sophisticatedstorage
 			world.removeTargetBlock|1|minecraft:client,sophisticatedstorage
@@ -219,6 +222,7 @@ class SharedJvmContractTest {
 			storage-menu:place-and-open-barrel-synchronized-menu,placed-linked-block-open-menu-receives-live-slot-delta
 			storage-tanks:drop-packed-column-break-replace,drop-packed-single-retains-ejectable-upgrade,drop-packed-single-only-when-upgrade-needs-packing,drop-packed-linked-secondary-column,native-fluid-action-conformance,top-extension-hard-limit-and-secondary-fluid,middle-break-conserves-visible-shares,lock-rules-through-secondary,stack-dependent-split-drops-whole-group,primary-break-transfers-required-stack-once,packed-secondary-routes-to-one-complete-drop,tier-upgrade-updates-complete-physical-group,controller-discovers-native-primary-once,controller-io-ports-route-fluids-with-directional-restrictions,secondary-opens-native-menu,tank-only-link-shares-primary-capacity,pump-ticks-native-fluid-without-item-rows,non-player-removal-preserves-whole-groups-and-safe-splits,packed-obstruction-and-complete-reconstruction,magnet-collects-xp-through-native-fluid,xp-pump-collects-player-experience,advanced-pump-hand-direction-through-menu,basic-pump-output-through-menu,controller-multiple-tanks-removal-and-reload,every-segment-every-capability-face,different-tier-columns-stay-independent,advanced-pump-world-input-through-menu,filled-top-placement-keeps-lower-upgrades,filled-top-placement-transfers-required-stack,top-placement-keeps-two-upgrade-owners-independent,luminous-fluid-updates-world-light-and-reloads,bottom-placement-joins-upper-fluid-and-upgrades,pump-menu-removal-and-reinsertion-stays-synchronized,gauge-click-transfers-buckets-and-custom-experience-bottles,container-input-output-results-process-stacks-and-quick-move
 			storage-tanks-create:mounted-secondary-lock-is-endpoint-local,mounted-menu-closes-out-of-range,mounted-void-upgrade-respects-simulation,mounted-native-pump-ticks-once-for-the-column,linked-bottom-partial-split-clamps-shared-pool,linked-horizontal-split-keeps-only-original-bottom-endpoint,collision-disassembly-recovers-bottom-upgrades-and-containers,wood-tier-mounted-smoke,copper-tier-mounted-smoke,iron-tier-mounted-smoke,diamond-tier-mounted-smoke,netherite-tier-mounted-smoke,portable-fluid-interface-capability-simulation-and-transfer,mounted-container-ticking-and-disassembly-invalidates-menu,mounted-height-tier-cost-and-lock-survive-reopen,linked-mounted-primary-shares-with-placed-secondary-after-reopen,mounted-fluid-all-segment-menus-and-reopen,whole-height-one,whole-height-two,whole-height-three,whole-height-four,horizontal-x-positive,horizontal-x-negative,horizontal-z-positive,horizontal-z-negative,inverted-x-physical-bottom,inverted-z-physical-bottom,partial-mask-01,partial-mask-02,partial-mask-03,partial-mask-04,partial-mask-05,partial-mask-06,partial-mask-07,partial-mask-08,partial-mask-09,partial-mask-10,partial-mask-11,partial-mask-12,partial-mask-13,partial-mask-14,partial-mask-15,partial-mask-16,partial-mask-17,partial-mask-18,partial-mask-19,partial-mask-20,partial-mask-21,partial-mask-22,partial-mask-23,partial-mask-24,partial-mask-25,partial-mask-26,partial-mask-27,partial-mask-28,partial-mask-29,partial-mask-30,whole-five-column-real-bearing,partial-alternating-bottom-moves-overflow-lost,assembled-world-save-reopen,cart-column-renders-and-opens-after-reload
+			storage-tanks-sable:area-empty-unpacked-gold-control,connected-empty-unpacked-gold-control,area-two-high-gold-lava-preserves-fluid,connected-two-high-gold-lava-preserves-fluid,area-two-high-gold-full-lava-no-extra-drops,connected-two-high-gold-full-lava-no-extra-drops,area-three-high-gold-full-lava-no-extra-drops,connected-three-high-gold-full-lava-no-extra-drops
 			storage-tanks-inmotion:linked-locks-remain-endpoint-local,boat-menu-closes-out-of-range,boat-void-upgrade-respects-simulation,animal-native-pump-has-one-authoritative-store,bucket-fluid-and-lock-server-authority,wood-tier-moving-smoke,copper-tier-moving-smoke,iron-tier-moving-smoke,diamond-tier-moving-smoke,netherite-tier-moving-smoke,boat-four-container-slots-process-through-real-menu,boat-player-placement-consumes-one,minecart-player-placement-consumes-one,boat-dispenser-placement-consumes-one,minecart-dispenser-placement-consumes-one,height-two-prepared-player-items-rejected,height-three-prepared-player-items-rejected,height-four-prepared-player-items-rejected,height-five-prepared-player-items-rejected,height-two-prepared-dispenser-boat-rejected,height-three-prepared-dispenser-cart-rejected,height-four-prepared-dispenser-boat-rejected,height-five-prepared-dispenser-cart-rejected,linked-native-pool-primary-tier-and-recoverable-drop,boat-player-crafting-and-uncrafting-components,minecart-player-crafting-and-uncrafting-components,height-two-player-crafting-rejected,height-three-player-crafting-rejected,height-four-player-crafting-rejected,height-five-player-crafting-rejected,donkey-install-menu-save-drop,mule-install-menu-save-drop,llama-install-menu-save-drop,trader-llama-install-menu-save-drop,height-two-rejected-on-every-animal,height-three-rejected-on-every-animal,height-four-rejected-on-every-animal,height-five-rejected-on-every-animal,boat-native-fluid-menu-and-redeploy,minecart-mutation-real-world-reopen
 			storage-compression:locked-limited-barrel-menu-compacts-and-tracks,bounded-hot-path-profile,fifty-storages-same-tick-profile
 			storage-break-drop-limit:break-full-linked-barrel-preserves-shared-inventory,break-full-linked-chest-preserves-shared-inventory,break-full-linked-double-chest-main-preserves-shared-inventory,break-full-linked-double-chest-other-preserves-shared-inventory,break-full-ordinary-barrel-is-blocked,break-small-ordinary-barrel-succeeds
@@ -245,7 +249,7 @@ class SharedJvmContractTest {
 	private static final String CANONICAL_ACTION_ORDER = """
 			input.chatCommand fixture.inventoryInteractionSettings assert.chatCompletion menu.captureInventoryInteractionLayout
 			assert.inventoryInteractionLayout input.dragInventoryInteractionGroup input.inventoryInteractionLayoutControl
-			assert.tank assert.movingTank assert.tankCrafting assert.tankMenu fixture.moving.placement player.placeMovingStorage fixture.tank.item world.reopen fixture.create.tankRig create.assembleTank fixture.create.mountTankCart create.rotateTank create.disassembleTank assert.createTank assert.createTankPartition player.useMountedTank capability.mountedTankFluid fixture.create.connectTankInterface fixture.create.obstructTank fixture.storage.dropPacked player.useTankSegment capability.tankFluid fixture.tank.recoverDrop world.removeTargetBlock
+			assert.tank assert.movingTank assert.tankCrafting assert.tankMenu fixture.moving.placement player.placeMovingStorage fixture.tank.item sable.assembleArea sable.assembleConnected assert.sableTank world.reopen fixture.create.tankRig create.assembleTank fixture.create.mountTankCart create.rotateTank create.disassembleTank assert.createTank assert.createTankPartition player.useMountedTank capability.mountedTankFluid fixture.create.connectTankInterface fixture.create.obstructTank fixture.storage.dropPacked player.useTankSegment capability.tankFluid fixture.tank.recoverDrop world.removeTargetBlock
 			fixture.tank.spawnExperience fixture.tank.reload diagnostic.screenshot menu.clickPumpControl menu.clickTankGauge
 			menu.clickSortControl assert.sortMode
 			menu.clickStorageSettings menu.clickSettingsControl recipeviewer.dropSettingsGhost recipeviewer.transferRecipe assert.settingsSelection assert.linkedSettings
@@ -284,8 +288,8 @@ class SharedJvmContractTest {
 	@Test
 	void registryMatchesCanonicalActionMetadata() {
 		var all = new RegressionActionRegistry().all();
-		assertEquals(188, all.size());
-		assertEquals(188, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(191, all.size());
+		assertEquals(191, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(),
 				all.values().stream().sorted(java.util.Comparator.comparing(metadata -> metadata.id()))
 						.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
@@ -364,12 +368,12 @@ class SharedJvmContractTest {
 		var suites = RegressionCoordinator.loadSuites();
 		var catalog = JsonParser.parseString(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites)).getAsJsonObject();
 		var actions = catalog.getAsJsonObject("actions");
-		assertEquals(37, suites.size());
-		assertEquals(334, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(38, suites.size());
+		assertEquals(342, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(e -> e.getAsString()).toList());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonObject("suiteTests").keySet().stream().toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\s+")), actions.keySet().stream().toList());
-		assertEquals(188, actions.size());
+		assertEquals(191, actions.size());
 		assertCatalogActionMetadata(actions);
 		assertEquals(3, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-jukebox-death").size());
 		assertEquals(18, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-menu").size());

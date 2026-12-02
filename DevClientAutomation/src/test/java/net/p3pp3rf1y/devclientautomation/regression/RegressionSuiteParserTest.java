@@ -56,14 +56,14 @@ class RegressionSuiteParserTest {
 			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-filters.json", "backpack-restock.json",
 					"backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json", "inventory-interactions-keybind.json",
 					"inventory-interactions-layout.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json",
-					"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-inmotion.json", "storage-compression.json",
+					"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json", "storage-compression.json",
 					"storage-break-drop-limit.json", "vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json",
 					"controller-link.json", "controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json",
 					"linked-storage-resources.json", "linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json",
 					"linked-storage-restart.json", "linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-storage-interoperability.json",
 					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json", "jei-recipe-transfer.json"),
 					indexedPaths);
-			assertEquals(37, indexedPaths.size());
+			assertEquals(38, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
 			try (var resources = Files.list(resourceDirectory)) {
@@ -71,7 +71,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(38, physicalJson.size());
+				assertEquals(39, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -116,9 +116,35 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(334, testCount);
+			assertEquals(342, testCount);
 			assertEquals(31, fixtureCount);
 		}
+	}
+
+	@Test
+	void tankPlacementFixtureHoldsMatchCasePlacements() throws IOException {
+		try (InputStream stream = getClass().getResourceAsStream("/devclientautomation/regressions/storage-tanks.json")) {
+			assertTrue(stream != null);
+			JsonArray tests = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("tests");
+			for (var expected : List.of(new TankFixtureHold("top-extension-hard-limit-and-secondary-fluid", 9),
+					new TankFixtureHold("secondary-opens-native-menu", 2), new TankFixtureHold("controller-multiple-tanks-removal-and-reload", 2),
+					new TankFixtureHold("every-segment-every-capability-face", 5))) {
+				JsonObject hold = tankFixtureHold(tests, expected.caseId());
+				assertTrue(hold.getAsJsonObject("args").has("count"), expected.caseId());
+				assertEquals(expected.count(), hold.getAsJsonObject("args").get("count").getAsInt(), expected.caseId());
+			}
+			assertFalse(tankFixtureHold(tests, "primary-break-transfers-required-stack-once").getAsJsonObject("args").has("count"));
+		}
+	}
+
+	private static JsonObject tankFixtureHold(JsonArray tests, String caseId) {
+		JsonObject test = tests.asList().stream().map(entry -> entry.getAsJsonObject()).filter(entry -> entry.get("id").getAsString().equals(caseId))
+				.findFirst().orElseThrow();
+		return test.getAsJsonArray("steps").asList().stream().map(entry -> entry.getAsJsonObject())
+				.filter(entry -> entry.get("id").getAsString().equals("hold")).findFirst().orElseThrow();
+	}
+
+	private record TankFixtureHold(String caseId, int count) {
 	}
 
 	private static List<String> testIdsWithTag(JsonObject suite, String tag) {

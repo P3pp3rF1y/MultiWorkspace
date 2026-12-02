@@ -13,18 +13,52 @@ param(
     [switch]$MinimalRuntime,
     [switch]$PreflightOnly,
     [ValidateSet("", "emi", "jei", "rei", "none")]
-    [string]$RecipeViewer = ""
+    [string]$RecipeViewer = "",
+    [string]$DisposableRuntimeDirectory
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\client-lifecycle.ps1"
+
+function Initialize-DisposableRuntime {
+    param([Parameter(Mandatory = $true)] [string]$Path, [Parameter(Mandatory = $true)] [string]$RequestedWorldName)
+
+    if (-not [System.IO.Path]::IsPathFullyQualified($Path)) {
+        throw 'DisposableRuntimeDirectory must be an absolute path.'
+    }
+    $runtimeDirectory = [System.IO.Path]::GetFullPath($Path)
+    if (Test-Path -LiteralPath $runtimeDirectory) {
+        throw "DisposableRuntimeDirectory must not already exist: $runtimeDirectory"
+    }
+    $runtimeId = [guid]::NewGuid().ToString()
+    $worldName = "$RequestedWorldName $runtimeId"
+    $parent = [System.IO.Path]::GetDirectoryName($runtimeDirectory)
+    if ([string]::IsNullOrWhiteSpace($parent)) {
+        throw "DisposableRuntimeDirectory has no parent directory: $runtimeDirectory"
+    }
+    $null = New-Item -ItemType Directory -Path $runtimeDirectory -ErrorAction Stop
+    Set-Content -LiteralPath (Join-Path $runtimeDirectory 'options.txt') -Value 'onboardAccessibility:false' -Encoding utf8 -NoNewline
+    [ordered]@{
+        id = $runtimeId
+        path = $runtimeDirectory
+        worldName = $worldName
+        state = 'active'
+    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runtimeDirectory 'dev-client-disposable-runtime.json') -Encoding utf8 -NoNewline
+    return [pscustomobject]@{ directory = $runtimeDirectory; id = $runtimeId; worldName = $worldName }
+}
 
 $validationDirectory = $env:DEV_CLIENT_VALIDATION_RUN_DIRECTORY
 $validationInit = $env:DEV_CLIENT_VALIDATION_INIT_SCRIPT
 if ([bool]$validationDirectory -ne [bool]$validationInit) { throw 'Validation runtime directory and init script must be supplied together.' }
 if ($validationDirectory -and (-not (Test-Path -LiteralPath $validationDirectory -PathType Container) -or
         -not (Test-Path -LiteralPath $validationInit -PathType Leaf))) { throw 'Validation runtime directory or init script is unavailable.' }
-$discoveryPath = if ($validationDirectory) { Join-Path $validationDirectory 'dev-client-automation.json' } else { Join-Path $WorkspaceRoot 'workspace\run\dev-client-automation.json' }
+if ($validationDirectory -and $DisposableRuntimeDirectory) { throw 'Validation and disposable runtime directories cannot both own the client.' }
+$runtime = if ([string]::IsNullOrWhiteSpace($DisposableRuntimeDirectory)) {
+    [pscustomobject]@{ directory = (Join-Path $WorkspaceRoot 'workspace\run'); id = $null; worldName = $WorldName }
+} else {
+    Initialize-DisposableRuntime -Path $DisposableRuntimeDirectory -RequestedWorldName $WorldName
+}
+$discoveryPath = if ($validationDirectory) { Join-Path $validationDirectory 'dev-client-automation.json' } else { Join-Path $runtime.directory 'dev-client-automation.json' }
 if ($Loader -eq 'fabric') { throw 'Fabric dev-client launching is not configured in this workspace yet.' }
 Assert-ClientLaunchAvailable -DiscoveryPath $discoveryPath
 if ($validationDirectory) { Assert-ClientLaunchAvailable -DiscoveryPath (Join-Path $WorkspaceRoot 'workspace/run/dev-client-automation.json') }
@@ -45,11 +79,27 @@ if (-not [string]::IsNullOrWhiteSpace($RecipeViewer)) {
     $gradleCommand = "$gradleCommand -Pdev_client_minimal_runtime=true -Pdev_client_curios_runtime=true"
 }
 if ($validationDirectory) { $gradleCommand = "$gradleCommand -I `"$validationInit`"" }
+if ($runtime.id) {
+    $gradleCommand = "$gradleCommand -Pdev_client_regression_game_directory=`"$($runtime.directory)`" -Pdev_client_disposable_runtime_directory=`"$($runtime.directory)`" -Pdev_client_disposable_runtime_id=$($runtime.id) -Pdev_client_disposable_world_name=`"$($runtime.worldName)`""
+}
 
 $cmdMode = if ($CloseOnExit) { '/c' } else { '/k' }
 $launcherWindowStyle = if ($ShowLauncherWindow) { 'Normal' } else { 'Minimized' }
-$launcher = Start-Process cmd.exe -ArgumentList $cmdMode, "cd /d `"$WorkspaceRoot`" && $gradleCommand" -WorkingDirectory $WorkspaceRoot -WindowStyle $launcherWindowStyle -PassThru
-$ownership = New-ClientOwnership $launcher
+$launcher = $null
+$ownership = $null
+$startProcessParameters = @{
+    FilePath = 'cmd.exe'
+    ArgumentList = $cmdMode, "cd /d `"$WorkspaceRoot`" && $gradleCommand"
+    WorkingDirectory = $WorkspaceRoot
+    WindowStyle = $launcherWindowStyle
+    PassThru = $true
+}
+if ($runtime.id) {
+    $launcherLogDirectory = Join-Path $runtime.directory 'launcher-logs'
+    $null = New-Item -ItemType Directory -Path $launcherLogDirectory -Force
+    $startProcessParameters.RedirectStandardOutput = Join-Path $launcherLogDirectory 'launcher.stdout.log'
+    $startProcessParameters.RedirectStandardError = Join-Path $launcherLogDirectory 'launcher.stderr.log'
+}
 
 function Get-BridgeDiscovery {
     if (-not (Test-Path $discoveryPath)) {
@@ -78,6 +128,9 @@ function Invoke-BridgeJson {
 }
 
 try {
+$launcher = Start-Process @startProcessParameters
+$ownership = New-ClientOwnership $launcher
+$ready = $false
 do {
     Start-Sleep -Seconds 2
     try {
@@ -119,10 +172,10 @@ if ($LoadWorld -and -not $state.playerLoaded) {
         throw "Timed out waiting for title screen before loading world."
     }
 
-    Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $WorldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 } | Out-Null
+    $worldLoad = Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $runtime.worldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 }
+    if (-not $worldLoad.ok) { throw 'Dev-client world load request was rejected.' }
 }
 
-$ready = $false
 do {
     Start-Sleep -Seconds 1
     $state = Invoke-BridgeJson -Method Get -Path "/state"
@@ -139,9 +192,7 @@ do {
         break
     }
 } while ((Get-Date) -lt $deadline)
-if (-not $ready) {
-    throw "Timed out waiting for dev-client world/player or recipe-viewer readiness."
-}
+if (-not $ready) { throw "Timed out waiting for dev-client world/player or recipe-viewer readiness (playerLoaded=$($state.playerLoaded), screenSimpleName=$($state.screenSimpleName))." }
 
 $bridgeUri = [uri]$ownership.baseUrl
 [pscustomobject]@{
@@ -155,10 +206,29 @@ $bridgeUri = [uri]$ownership.baseUrl
     recipeViewer = if ($SkipRecipeViewerReady) { $null } else { $viewerState }
 }
 } catch {
-    $cleanup = Stop-OwnedClient -Ownership $ownership -KeepClientOpen:$KeepClientOpen -WaitForRegression:$false
-    $_.Exception.Data['ClientOwnership'] = $ownership
+    if ($null -eq $ownership -and $null -ne $launcher) {
+        $cleanup = [pscustomobject]@{ ok = $true; status = 'rawLauncherStopped'; rawLauncher = $true; forced = $false; errors = @() }
+        try {
+            if (-not $launcher.HasExited) {
+                $cleanup.forced = $true
+                $launcher.Kill($true)
+                if (-not $launcher.WaitForExit(5000)) { $cleanup.errors += 'Raw owned launcher did not exit within the shutdown deadline.' }
+            }
+        } catch { $cleanup.errors += "Raw owned launcher cleanup: $($_.Exception.Message)" }
+        $cleanup.ok = $cleanup.errors.Count -eq 0
+        if (-not $cleanup.ok) { $cleanup.status = 'error' }
+    } elseif ($null -ne $ownership) {
+        try {
+            $cleanup = Stop-OwnedClient -Ownership $ownership -KeepClientOpen:$KeepClientOpen -WaitForRegression:$false
+        } catch {
+            $cleanup = [pscustomobject]@{ ok = $false; status = 'error'; errors = @("Owned launcher cleanup: $($_.Exception.Message)") }
+        }
+    } else {
+        $cleanup = [pscustomobject]@{ ok = $false; status = 'error'; errors = @('Launcher ownership was not established.') }
+    }
+    if ($null -ne $ownership) { $_.Exception.Data['ClientOwnership'] = $ownership }
     $_.Exception.Data['ClientLifecycle'] = $cleanup
     if (-not $cleanup.ok) { Write-Warning "Startup cleanup failed: $($cleanup.errors -join '; ')" }
-    if ($KeepClientOpen) { Write-Warning "Keeping failed startup open for inspection (launcher PID $($ownership.launcherProcessId))." }
+    if ($KeepClientOpen -and $null -ne $ownership) { Write-Warning "Keeping failed startup open for inspection (launcher PID $($ownership.launcherProcessId))." }
     throw
 }
