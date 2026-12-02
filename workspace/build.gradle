@@ -151,6 +151,9 @@ minecraft {
                 args "--mixin", "sophisticatedcore.mixins.json"
                 args "--mixin", "sophisticatedcore.create.mixins.json"
                 args "--mixin", "devclientautomation.mixins.json"
+                if (findProject(':SophisticatedStorageCreateIntegration') != null) {
+                    args "--mixin", "sophisticatedstoragecreateintegration.mixins.json"
+                }
             }
 
             if (generatingIdeRuns) {
