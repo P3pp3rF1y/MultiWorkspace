@@ -37,10 +37,10 @@ class SelectedResourceBindingTest {
 						"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json",
 						"controller-deposit.json", "tier-upgrade-recipes.json", "vanilla-double-chest-upgrade.json", "linked-storage-sorting.json",
 						"backpack-crafting.json", "storage-break-drop-limit.json", "jei-recipe-transfer.json", "storage-compression.json", "storage-tanks.json",
-						"storage-tanks-create.json", "storage-tanks-inmotion.json"),
+						"storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json"),
 				entries.stream().filter(entry -> Arrays.stream(SELECTED).noneMatch(id -> entry.equals(id + ".json")))
 						.collect(java.util.stream.Collectors.toSet()));
-		assertEquals(37, entries.size());
+		assertEquals(38, entries.size());
 		assertEquals(18, JsonParser.parseString(resource("backpack-menu.json")).getAsJsonObject().getAsJsonArray("tests").size());
 		assertEquals(2, JsonParser.parseString(resource("storage-menu.json")).getAsJsonObject().getAsJsonArray("tests").size());
 	}

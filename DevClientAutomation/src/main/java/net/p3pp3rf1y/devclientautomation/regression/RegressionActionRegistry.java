@@ -173,6 +173,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public final class RegressionActionRegistry {
+	private static final String SABLE_CAPABILITY = "sable";
 	// Matches Identifier.parse's namespace and path character sets without loading Minecraft in the JVM-only schema binder.
 	private static final Pattern RECIPE_RESOURCE_LOCATION = Pattern.compile("(?:[a-z0-9_.-]+:)?[a-z0-9/._-]+");
 	private final Map<String, RegressionAction> actions = new LinkedHashMap<>();
@@ -207,6 +208,14 @@ public final class RegressionActionRegistry {
 		register(new PrepareMovingPlacementAction());
 		register(new PlaceMovingStorageAction());
 		register(new CreateTankItemAction());
+		register(lazySableAction("sable.assembleArea", "SableAssembleAreaAction", Set.of("saveAs", "height"), Set.of("saveAs"), Set.of("height"), Set.of(),
+				Set.of(), args -> RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.SABLE_SUB_LEVEL)));
+		register(lazySableAction("sable.assembleConnected", "SableAssembleConnectedAction", Set.of("saveAs", "capacity"), Set.of("saveAs"), Set.of("capacity"),
+				Set.of(), Set.of(), args -> RegressionValueContract.producing(args.get("saveAs").getAsString(), RegressionValueTypes.SABLE_SUB_LEVEL)));
+		register(lazySableAction("assert.sableTank", "AssertSableTankAction",
+				Set.of("ref", "tankCount", "height", "fluidType", "fluid", "capacity", "extraTankItems", "observationTicks"), Set.of("ref", "fluidType"),
+				Set.of("tankCount", "height", "capacity"), Set.of("fluid", "extraTankItems"), Set.of("observationTicks"),
+				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.SABLE_SUB_LEVEL)));
 		register(new ReopenWorldAction());
 		register(lazyCreateAction("fixture.create.tankRig", "sophisticatedstoragecreateintegration", "PrepareCreateTankRigAction",
 				Set.of("saveAs", "mask", "axis"), Set.of("saveAs", "axis"), Set.of("mask"), Set.of(),
@@ -601,6 +610,25 @@ public final class RegressionActionRegistry {
 							&& (!args.has("expected") || !Set.of("fill", "drain", "simulateFill", "simulateDrain").contains(args.get("mode").getAsString())))
 						throw new IllegalArgumentException("Invalid fluid mode or missing expected transfer");
 				}, values);
+	}
+
+	private static RegressionAction lazySableAction(String id, String implementation, Set<String> names, Set<String> strings, Set<String> positiveInts,
+			Set<String> nonNegativeInts, Set<String> optionalNonNegativeInts, Function<JsonObject, RegressionValueContract> values) {
+		return new LazyOptionalRegressionAction(id, "1", Set.of("minecraft:client", SABLE_CAPABILITY, DisposableRuntime.CAPABILITY),
+				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> {
+					LazyOptionalRegressionAction.requireOnly(args, names, description);
+					strings.forEach(name -> requireCreateString(args, name, description));
+					positiveInts.forEach(name -> LazyOptionalRegressionAction.requirePositiveInt(args, name, description));
+					nonNegativeInts.forEach(name -> requireNonNegativeInt(args, name, description));
+					optionalNonNegativeInts.forEach(name -> LazyOptionalRegressionAction.optionalNonNegativeInt(args, name, description));
+				}, values);
+	}
+
+	private static void requireNonNegativeInt(JsonObject args, String name, String description) {
+		if (!args.has(name)) {
+			throw new IllegalArgumentException("Argument " + name + " on " + description + " must not be negative");
+		}
+		LazyOptionalRegressionAction.optionalNonNegativeInt(args, name, description);
 	}
 
 	private static void requireCreateString(JsonObject args, String name, String description) {
