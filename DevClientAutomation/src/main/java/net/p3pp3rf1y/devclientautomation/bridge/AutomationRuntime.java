@@ -20,6 +20,10 @@ public final class AutomationRuntime {
 	}
 
 	public static <T> T runOnClient(Supplier<T> supplier) {
+		return runOnClient(supplier, TASK_TIMEOUT);
+	}
+
+	public static <T> T runOnClient(Supplier<T> supplier, Duration timeout) {
 		CompletableFuture<T> future = new CompletableFuture<>();
 		Minecraft.getInstance().execute(() -> {
 			try {
@@ -28,16 +32,7 @@ public final class AutomationRuntime {
 				future.completeExceptionally(t);
 			}
 		});
-		try {
-			return future.get(TASK_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Interrupted while waiting for client task", e);
-		} catch (ExecutionException e) {
-			throw new IllegalStateException("Failed to run client task: " + e.getCause(), e);
-		} catch (TimeoutException e) {
-			throw new IllegalStateException("Failed to run client task", e);
-		}
+		return waitForTask(future, timeout, "client");
 	}
 
 	public static <T> T runOnServer(Function<ServerPlayer, T> function) {
@@ -64,15 +59,22 @@ public final class AutomationRuntime {
 				future.completeExceptionally(t);
 			}
 		});
+		return waitForTask(future, TASK_TIMEOUT, "server");
+	}
+
+	static <T> T waitForTask(CompletableFuture<T> future, Duration timeout, String taskName) {
+		if (timeout.isZero() || timeout.isNegative()) {
+			throw new IllegalArgumentException(taskName + " task timeout must be positive");
+		}
 		try {
-			return future.get(TASK_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+			return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Interrupted while waiting for server task", e);
+			throw new IllegalStateException("Interrupted while waiting for " + taskName + " task", e);
 		} catch (ExecutionException e) {
-			throw new IllegalStateException("Failed to run server task: " + e.getCause(), e);
+			throw new IllegalStateException("Failed to run " + taskName + " task: " + e.getCause(), e);
 		} catch (TimeoutException e) {
-			throw new IllegalStateException("Failed to run server task", e);
+			throw new IllegalStateException("Timed out waiting for " + taskName + " task after " + timeout.toMillis() + " ms", e);
 		}
 	}
 
