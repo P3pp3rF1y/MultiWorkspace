@@ -58,17 +58,18 @@ class RegressionSuiteParserTest {
 			assertTrue(stream != null);
 			JsonArray index = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
 			List<String> indexedPaths = index.asList().stream().map(entry -> entry.getAsString()).toList();
-			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-filters.json", "backpack-restock.json",
-					"backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json", "inventory-interactions-keybind.json",
-					"inventory-interactions-layout.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json",
-					"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json", "storage-compression.json",
-					"storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "vanilla-double-chest-upgrade.json",
-					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
-					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
-					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
-					"linked-storage-fluid-lock.json", "linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json",
-					"storage-shulker-preview.json", "jei-recipe-transfer.json"), indexedPaths);
-			assertEquals(39, indexedPaths.size());
+			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-sleeping.json", "backpack-filters.json",
+					"backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json",
+					"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json",
+					"backpack-create-disassembly.json", "storage-menu.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json",
+					"storage-tanks-inmotion.json", "storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json",
+					"vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json",
+					"controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json",
+					"linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json",
+					"linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-storage-interoperability.json",
+					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json", "jei-recipe-transfer.json"),
+					indexedPaths);
+			assertEquals(40, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
@@ -77,7 +78,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(40, physicalJson.size());
+				assertEquals(41, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 
@@ -121,8 +122,8 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(337, testCount);
-			assertEquals(33, fixtureCount);
+			assertEquals(345, testCount);
+			assertEquals(34, fixtureCount);
 		}
 	}
 

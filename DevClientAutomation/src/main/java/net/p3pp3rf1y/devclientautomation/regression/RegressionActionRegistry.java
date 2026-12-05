@@ -42,6 +42,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBackpac
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBarrelAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSettingsSelectionAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertShulkerPreviewStateAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSleepingBagDeploymentAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSortModeAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertStorageResourcesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankAction;
@@ -71,6 +72,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.ClickMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickPlayerInventorySlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickPumpControlAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickSettingsControlAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ClickSleepingControlAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickSortControlAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickStorageMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickStorageSettingsAction;
@@ -114,6 +116,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceHeldBackpackAct
 import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceHeldBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PrepareMovingPlacementAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.PressBackpackKeybindAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PressInventoryInteractionKeybindAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ProbeBackpackFilterAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ProbeForgedMovingStorageAction;
@@ -131,7 +134,9 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueTypes
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadChunkBlockEntitiesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadFixtureControllerAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadMovingStorageAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadSleepingBagDeploymentAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadTankAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.RemoveSleepingBagSupportAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RemoveTargetBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReopenWorldAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReplaceLinkedStorageRootAction;
@@ -144,6 +149,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.SendChatCommandActio
 import net.p3pp3rf1y.devclientautomation.regression.actions.SendPlayerCommandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetBackpackStorageSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetCraftingRefillAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.SetDayTimeAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetFixtureBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetHeldBackpackJukeboxDiscAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetHeldBackpackUpgradeAction;
@@ -171,6 +177,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.UseHeldBackpackOnSto
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseHeldItemAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseHeldItemOnTargetAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseMovingStorageAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.UseSleepingBagAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseTankSegmentAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseTargetBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseWaterBucketAtTargetAction;
@@ -264,6 +271,13 @@ public final class RegressionActionRegistry {
 		register(new ReloadTankAction());
 		register(new CaptureScreenshotAction());
 		register(new ClickPumpControlAction());
+		register(new ClickSleepingControlAction());
+		register(new AssertSleepingBagDeploymentAction());
+		register(new SetDayTimeAction());
+		register(new UseSleepingBagAction());
+		register(new ReloadSleepingBagDeploymentAction());
+		register(new RemoveSleepingBagSupportAction());
+		register(new PressBackpackKeybindAction());
 		register(new ClickTankGaugeAction());
 		register(new ClickSortControlAction());
 		register(new AssertSortModeAction());

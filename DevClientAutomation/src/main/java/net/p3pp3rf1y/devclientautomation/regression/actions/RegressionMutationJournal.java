@@ -381,18 +381,42 @@ public final class RegressionMutationJournal {
 	/** Records death-respawn rules before a regression changes them so every terminal cleanup path restores them. */
 	public void recordDeathRespawnRules(ServerLevel level) {
 		String key = level.dimension().location().toString();
-		if (gameRules.containsKey(key)) {
+		CompoundTag entry = gameRuleSnapshot(key);
+		if (entry.contains("keepInventory", 1)) {
 			return;
 		}
-		CompoundTag entry = new CompoundTag();
-		entry.putString("dimension", key);
 		entry.putBoolean("keepInventory", level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY));
 		entry.putBoolean("immediateRespawn", level.getGameRules().getBoolean(GameRules.RULE_DO_IMMEDIATE_RESPAWN));
-		gameRules.put(key, entry);
+		saveGameRuleSnapshot(key, entry);
+	}
+
+	/** Persist the original clock before a sleeping fixture changes it. */
+	public void recordDayTime(ServerLevel level) {
+		String key = level.dimension().location().toString();
+		CompoundTag entry = gameRuleSnapshot(key);
+		if (!entry.contains("dayTime", 4)) {
+			entry.putLong("dayTime", level.getDayTime());
+			saveGameRuleSnapshot(key, entry);
+		}
+	}
+
+	private CompoundTag gameRuleSnapshot(String key) {
+		CompoundTag previous = gameRules.get(key);
+		CompoundTag entry = previous == null ? new CompoundTag() : previous.copy();
+		entry.putString("dimension", key);
+		return entry;
+	}
+
+	private void saveGameRuleSnapshot(String key, CompoundTag entry) {
+		CompoundTag previous = gameRules.put(key, entry);
 		try {
 			persist();
 		} catch (RuntimeException e) {
-			gameRules.remove(key);
+			if (previous == null) {
+				gameRules.remove(key);
+			} else {
+				gameRules.put(key, previous);
+			}
 			throw e;
 		}
 	}
@@ -467,7 +491,12 @@ public final class RegressionMutationJournal {
 		for (CompoundTag entry : gameRules.values()) {
 			try {
 				ServerLevel level = level(player, entry);
-				level.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(entry.getBoolean("keepInventory"), level.getServer());
+				if (entry.contains("dayTime", 4)) {
+					level.setDayTime(entry.getLong("dayTime"));
+				}
+				if (entry.contains("keepInventory", 1)) {
+					level.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(entry.getBoolean("keepInventory"), level.getServer());
+				}
 				if (entry.contains("immediateRespawn", 1)) {
 					level.getGameRules().getRule(GameRules.RULE_DO_IMMEDIATE_RESPAWN).set(entry.getBoolean("immediateRespawn"), level.getServer());
 				}
