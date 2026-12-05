@@ -284,6 +284,7 @@ dependencies {
     // Drop extra test mods into workspace/local-mods to load them in dev runs.
     if (!minimalDevClientRuntime) {
         runtimeOnly fileTree(dir: 'local-mods', include: ['*.jar'])
+        runtimeOnly "maven.modrinth:comforts:${comforts_version}"
 /*
     runtimeOnly "maven.modrinth:iris:${iris_version}"
     runtimeOnly "maven.modrinth:sodium:${sodium_version}"
