@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ItemStackWithSlot;
+import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -353,18 +355,39 @@ public final class RegressionMutationJournal {
 	/** Records death-respawn rules before a regression changes them so every terminal cleanup path restores them. */
 	public void recordDeathRespawnRules(ServerLevel level) {
 		String key = level.dimension().identifier().toString();
-		if (gameRules.containsKey(key)) {
+		CompoundTag previous = gameRules.get(key);
+		if (previous != null && previous.contains("keepInventory")) {
 			return;
 		}
-		CompoundTag entry = new CompoundTag();
+		CompoundTag entry = previous == null ? new CompoundTag() : previous.copy();
 		entry.putString("dimension", key);
 		entry.putBoolean("keepInventory", level.getGameRules().get(GameRules.KEEP_INVENTORY));
 		entry.putBoolean("immediateRespawn", level.getGameRules().get(GameRules.IMMEDIATE_RESPAWN));
+		saveDimensionRules(key, previous, entry);
+	}
+
+	public void recordDayTime(ServerLevel level, Holder<WorldClock> clock) {
+		String key = level.dimension().identifier().toString();
+		CompoundTag previous = gameRules.get(key);
+		if (previous != null && previous.contains("dayTime")) {
+			return;
+		}
+		CompoundTag entry = previous == null ? new CompoundTag() : previous.copy();
+		entry.putString("dimension", key);
+		entry.putLong("dayTime", level.clockManager().getInstance(clock).totalTicks());
+		saveDimensionRules(key, previous, entry);
+	}
+
+	private void saveDimensionRules(String key, @Nullable CompoundTag previous, CompoundTag entry) {
 		gameRules.put(key, entry);
 		try {
 			persist();
 		} catch (RuntimeException e) {
-			gameRules.remove(key);
+			if (previous == null) {
+				gameRules.remove(key);
+			} else {
+				gameRules.put(key, previous);
+			}
 			throw e;
 		}
 	}
@@ -477,10 +500,14 @@ public final class RegressionMutationJournal {
 		for (CompoundTag entry : gameRules.values()) {
 			try {
 				ServerLevel level = level(player, entry);
-				level.getGameRules().set(GameRules.KEEP_INVENTORY, entry.getBooleanOr("keepInventory", false), level.getServer());
+				if (entry.contains("keepInventory")) {
+					level.getGameRules().set(GameRules.KEEP_INVENTORY, entry.getBooleanOr("keepInventory", false), level.getServer());
+				}
 				if (entry.contains("immediateRespawn")) {
 					level.getGameRules().set(GameRules.IMMEDIATE_RESPAWN, entry.getBooleanOr("immediateRespawn", false), level.getServer());
 				}
+				entry.getLong("dayTime")
+						.ifPresent(time -> level.dimensionType().defaultClock().ifPresent(clock -> level.clockManager().setTotalTicks(clock, time)));
 			} catch (RuntimeException e) {
 				failures.add("game rule " + entry.getStringOr("dimension", "") + ": " + e.getMessage());
 			}

@@ -312,6 +312,37 @@ public final class RegressionActionRegistry {
 						throw new IllegalArgumentException("Unknown pump control on " + description);
 					LazyOptionalRegressionAction.optionalNonNegativeInt(args, "upgrade", description);
 				}));
+		register(lazySleepingAction("menu.clickSleepingControl", "1", "ClickSleepingControlAction", Set.of("upgrade", "control"), (args, description) -> {
+			LazyOptionalRegressionAction.optionalNonNegativeInt(args, "upgrade", description);
+			validateSleepingChoice(args, "control", Set.of("action", "key"), description);
+		}));
+		register(lazySleepingAction("assert.sleepingBagDeployment", "6", "AssertSleepingBagDeploymentAction",
+				Set.of("deployed", "keyEnabled", "backpackPresent", "awake", "returnedSlot"), (args, description) -> {
+					for (String key : Set.of("deployed", "keyEnabled", "backpackPresent", "awake")) {
+						validateBoolean(args, key, description);
+					}
+					boolean present = !args.has("backpackPresent") || args.get("backpackPresent").getAsBoolean();
+					boolean deployed = !args.has("deployed") || args.get("deployed").getAsBoolean();
+					LazyOptionalRegressionAction.optionalNonNegativeInt(args, "returnedSlot", description);
+					if ((!present && deployed) || (args.has("returnedSlot") && (present || args.get("returnedSlot").getAsInt() > 40))) {
+						throw new IllegalArgumentException("Invalid placement or return slot on " + description);
+					}
+				}));
+		register(new LazyOptionalRegressionAction("fixture.world.setDayTime", "1", Set.of(RegressionAction.CLIENT_CAPABILITY),
+				"net.p3pp3rf1y.devclientautomation.regression.actions.SetDayTimeAction", (args, description) -> {
+					LazyOptionalRegressionAction.requireOnly(args, Set.of("time"), description);
+					LazyOptionalRegressionAction.optionalNonNegativeInt(args, "time", description);
+				}));
+		register(lazySleepingAction("player.useSleepingBag", "1", "UseSleepingBagAction", Set.of("sleeping"),
+				(args, description) -> validateBoolean(args, "sleeping", description)));
+		register(lazySleepingAction("fixture.sleepingBag.reloadBlockEntities", "1", "ReloadSleepingBagDeploymentAction", Set.of(), (args, description) -> {
+		}));
+		register(lazySleepingAction("world.removeSleepingBagSupport", "1", "RemoveSleepingBagSupportAction", Set.of("part"),
+				(args, description) -> validateSleepingChoice(args, "part", Set.of("head", "foot"), description)));
+		register(lazySleepingAction("input.backpackKeybind", "1", "PressBackpackKeybindAction", Set.of("operation"), (args, description) -> {
+			LazyOptionalRegressionAction.requireString(args, "operation", description);
+			validateSleepingChoice(args, "operation", Set.of("open", "blockInteraction"), description);
+		}));
 		register(lazyTankAction("menu.clickTankGauge", "ClickTankGaugeAction", Set.of(), (args, description) -> {
 		}));
 		register(new ClickSortControlAction());
@@ -538,6 +569,22 @@ public final class RegressionActionRegistry {
 					LazyOptionalRegressionAction.requireOnly(args, names, description);
 					validate.accept(args, description);
 				}, values);
+	}
+
+	private static RegressionAction lazySleepingAction(String id, String revision, String implementation, Set<String> names,
+			java.util.function.BiConsumer<JsonObject, String> validate) {
+		return new LazyOptionalRegressionAction(id, revision, Set.of(RegressionAction.CLIENT_CAPABILITY, "sophisticatedbackpacks"),
+				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> {
+					LazyOptionalRegressionAction.requireOnly(args, names, description);
+					validate.accept(args, description);
+				});
+	}
+
+	private static void validateSleepingChoice(JsonObject args, String name, Set<String> choices, String description) {
+		validateOptionalString(args, name, description);
+		if (args.has(name) && !choices.contains(args.get(name).getAsString())) {
+			throw new IllegalArgumentException("Invalid " + name + " on " + description);
+		}
 	}
 
 	private static void validateOptionalString(JsonObject args, String name, String description) {

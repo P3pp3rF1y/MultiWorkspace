@@ -57,10 +57,12 @@ class ResourceLifecycleActionBindingTest {
 		assertEquals(new SetHeldBackpackUpgradeAction.Arguments(2, "sophisticatedbackpacks:battery_upgrade", 35, false),
 				((BoundRegressionAction<?>) RegressionActionTestSupport.bind(upgrade,
 						"{\"item\":\"sophisticatedbackpacks:battery_upgrade\",\"slot\":2,\"inventorySlot\":35,\"enabled\":false}")).arguments());
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(upgrade, "{\"item\":\"x\",\"inventorySlot\":36}"));
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(upgrade, "{\"item\":\"x\",\"inventorySlot\":41}"));
 		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(upgrade, "{\"item\":\"x\",\"enabled\":1}"));
 		RegressionActionTestSupport.assertMetadata(replace, "fixture.linked.replaceRoot", Set.of("minecraft:client", "sophisticatedcore"));
-		RegressionActionTestSupport.assertMetadata(upgrade, "fixture.backpack.setUpgrade", Set.of("minecraft:client", "sophisticatedbackpacks"));
+		assertEquals("fixture.backpack.setUpgrade", upgrade.metadata().id());
+		assertEquals("2", upgrade.metadata().revision());
+		assertEquals(Set.of("minecraft:client", "sophisticatedbackpacks"), upgrade.metadata().dependencies());
 	}
 
 	@Test
