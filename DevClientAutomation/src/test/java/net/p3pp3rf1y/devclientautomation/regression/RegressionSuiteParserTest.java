@@ -91,11 +91,13 @@ class RegressionSuiteParserTest {
 										"vanilla-workstation-actions-execute-with-valid-fixture", "vanilla-workstation-actions-reject-invalid-context",
 										"vanilla-workstation-actions-cleanup-closes-screen", "vanilla-workstation-harness-cleanup-restores-baseline",
 										"held-backpack-tank-battery-swap-preserves-slot-layout", "held-backpack-memory-tank-shrink-restore",
-										"backpack-actions-execute-with-valid-fixture", "placed-backpack-opens-synchronized-menu",
-										"held-backpack-opens-synchronized-item-menu", "placed-backpack-menu-click-and-quick-move-stay-synchronized",
-										"linked-held-backpack-opens-with-enchanted-book", "linked-placed-backpack-opens-with-enchanted-book",
-										"linked-held-backpack-quick-move-stays-synchronized", "linked-placed-backpack-quick-move-stays-synchronized",
-										"linked-held-backpack-menu-receives-slot-delta", "tank-upgrade-bucket-processing-is-atomic-and-persistent"),
+										"creative-placement-preserves-oversized-stacks-with-spare-space",
+										"creative-placement-preserves-oversized-stacks-in-full-backpack", "backpack-actions-execute-with-valid-fixture",
+										"placed-backpack-opens-synchronized-menu", "held-backpack-opens-synchronized-item-menu",
+										"placed-backpack-menu-click-and-quick-move-stay-synchronized", "linked-held-backpack-opens-with-enchanted-book",
+										"linked-placed-backpack-opens-with-enchanted-book", "linked-held-backpack-quick-move-stays-synchronized",
+										"linked-placed-backpack-quick-move-stays-synchronized", "linked-held-backpack-menu-receives-slot-delta",
+										"tank-upgrade-bucket-processing-is-atomic-and-persistent"),
 								suite.getAsJsonArray("tests").asList().stream().map(test -> test.getAsJsonObject().get("id").getAsString()).toList());
 					}
 					if (indexedPath.equals("backpack-cooking.json")) {
@@ -123,7 +125,7 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(350, testCount);
+			assertEquals(352, testCount);
 			assertEquals(32, fixtureCount);
 		}
 	}
