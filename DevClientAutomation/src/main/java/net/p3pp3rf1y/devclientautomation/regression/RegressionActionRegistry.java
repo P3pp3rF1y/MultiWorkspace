@@ -238,6 +238,37 @@ public final class RegressionActionRegistry {
 		register(lazyTankAction("fixture.tank.reload", "ReloadTankAction"));
 		register(lazyTankAction("diagnostic.screenshot", "CaptureScreenshotAction"));
 		register(lazyTankAction("menu.clickPumpControl", "ClickPumpControlAction"));
+		register(lazySleepingAction("menu.clickSleepingControl", "1", "ClickSleepingControlAction", Set.of("upgrade", "control"), (args, description) -> {
+			LazyOptionalRegressionAction.optionalNonNegativeInt(args, "upgrade", description);
+			validateSleepingChoice(args, "control", Set.of("action", "key"), description);
+		}));
+		register(lazySleepingAction("assert.sleepingBagDeployment", "6", "AssertSleepingBagDeploymentAction",
+				Set.of("deployed", "keyEnabled", "backpackPresent", "awake", "returnedSlot"), (args, description) -> {
+					for (String key : Set.of("deployed", "keyEnabled", "backpackPresent", "awake")) {
+						validateSleepingBoolean(args, key, description);
+					}
+					boolean present = !args.has("backpackPresent") || args.get("backpackPresent").getAsBoolean();
+					boolean deployed = !args.has("deployed") || args.get("deployed").getAsBoolean();
+					LazyOptionalRegressionAction.optionalNonNegativeInt(args, "returnedSlot", description);
+					if ((!present && deployed) || (args.has("returnedSlot") && (present || args.get("returnedSlot").getAsInt() > 40))) {
+						throw new IllegalArgumentException("Invalid placement or return slot on " + description);
+					}
+				}));
+		register(new LazyOptionalRegressionAction("fixture.world.setDayTime", "1", Set.of("minecraft:client"),
+				"net.p3pp3rf1y.devclientautomation.regression.actions.SetDayTimeAction", (args, description) -> {
+					LazyOptionalRegressionAction.requireOnly(args, Set.of("time"), description);
+					LazyOptionalRegressionAction.optionalNonNegativeInt(args, "time", description);
+				}));
+		register(lazySleepingAction("player.useSleepingBag", "1", "UseSleepingBagAction", Set.of("sleeping"),
+				(args, description) -> validateSleepingBoolean(args, "sleeping", description)));
+		register(lazySleepingAction("fixture.sleepingBag.reloadBlockEntities", "1", "ReloadSleepingBagDeploymentAction", Set.of(), (args, description) -> {
+		}));
+		register(lazySleepingAction("world.removeSleepingBagSupport", "1", "RemoveSleepingBagSupportAction", Set.of("part"),
+				(args, description) -> validateSleepingChoice(args, "part", Set.of("head", "foot"), description)));
+		register(lazySleepingAction("input.backpackKeybind", "1", "PressBackpackKeybindAction", Set.of("operation"), (args, description) -> {
+			LazyOptionalRegressionAction.requireString(args, "operation", description);
+			validateSleepingChoice(args, "operation", Set.of("open", "blockInteraction"), description);
+		}));
 		register(lazyTankAction("menu.clickTankGauge", "ClickTankGaugeAction"));
 		register(new ClickSortControlAction());
 		register(new AssertSortModeAction());
@@ -464,6 +495,13 @@ public final class RegressionActionRegistry {
 			fixture.tank.reload
 			diagnostic.screenshot
 			menu.clickPumpControl
+			menu.clickSleepingControl
+			assert.sleepingBagDeployment
+			fixture.world.setDayTime
+			player.useSleepingBag
+			fixture.sleepingBag.reloadBlockEntities
+			world.removeSleepingBagSupport
+			input.backpackKeybind
 			menu.clickTankGauge
 			menu.clickSortControl
 			assert.sortMode
@@ -666,6 +704,31 @@ public final class RegressionActionRegistry {
 					});
 					optionalNonNegativeInts.forEach(name -> LazyOptionalRegressionAction.optionalNonNegativeInt(args, name, description));
 				}, values);
+	}
+
+	private static RegressionAction lazySleepingAction(String id, String revision, String implementation, Set<String> names,
+			java.util.function.BiConsumer<JsonObject, String> validate) {
+		return new LazyOptionalRegressionAction(id, revision, Set.of("minecraft:client", "sophisticatedbackpacks"),
+				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> {
+					LazyOptionalRegressionAction.requireOnly(args, names, description);
+					validate.accept(args, description);
+				});
+	}
+
+	private static void validateSleepingChoice(JsonObject args, String name, Set<String> choices, String description) {
+		if (!args.has(name)) {
+			return;
+		}
+		LazyOptionalRegressionAction.requireString(args, name, description);
+		if (!choices.contains(args.get(name).getAsString())) {
+			throw new IllegalArgumentException("Invalid " + name + " on " + description);
+		}
+	}
+
+	private static void validateSleepingBoolean(JsonObject args, String name, String description) {
+		if (args.has(name) && (!args.get(name).isJsonPrimitive() || !args.get(name).getAsJsonPrimitive().isBoolean())) {
+			throw new IllegalArgumentException("Argument " + name + " on " + description + " must be boolean");
+		}
 	}
 
 	private static RegressionAction lazyTankAction(String id, String implementation) {

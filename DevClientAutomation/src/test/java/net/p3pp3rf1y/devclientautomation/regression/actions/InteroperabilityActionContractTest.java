@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class InteroperabilityActionContractTest {
@@ -19,9 +20,18 @@ class InteroperabilityActionContractTest {
 				JsonParser.parseString("{\"item\":\"sophisticatedbackpacks:inception_upgrade\",\"inventorySlot\":10,\"enabled\":false}").getAsJsonObject(),
 				"upgrade"));
 		assertThrows(IllegalArgumentException.class, () -> new SetHeldBackpackUpgradeAction()
-				.bind(JsonParser.parseString("{\"item\":\"test:upgrade\",\"inventorySlot\":36}").getAsJsonObject(), "upgrade"));
-		assertThrows(IllegalArgumentException.class, () -> new SetHeldBackpackUpgradeAction()
 				.bind(JsonParser.parseString("{\"item\":\"test:upgrade\",\"enabled\":\"false\"}").getAsJsonObject(), "upgrade"));
+	}
+
+	@Test
+	void bindAcceptsChestSlotAndRejectsSlotPastPlayerInventory() {
+		SetHeldBackpackUpgradeAction action = new SetHeldBackpackUpgradeAction();
+
+		SetHeldBackpackUpgradeAction.Arguments chestSlot = RegressionActionTestSupport.arguments(
+				RegressionActionTestSupport.bind(action, "{\"item\":\"test:upgrade\",\"inventorySlot\":38}"), SetHeldBackpackUpgradeAction.Arguments.class);
+
+		assertEquals(38, chestSlot.inventorySlot());
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"item\":\"test:upgrade\",\"inventorySlot\":41}"));
 	}
 
 	@Test

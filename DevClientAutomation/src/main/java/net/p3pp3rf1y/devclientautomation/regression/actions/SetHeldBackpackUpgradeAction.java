@@ -16,14 +16,14 @@ public final class SetHeldBackpackUpgradeAction extends TypedRegressionAction<Se
 	public record Arguments(int slot, String item, int inventorySlot, boolean enabled) {
 	}
 	public SetHeldBackpackUpgradeAction() {
-		super("fixture.backpack.setUpgrade", "1", Set.of("minecraft:client", "sophisticatedbackpacks"));
+		super("fixture.backpack.setUpgrade", "2", Set.of("minecraft:client", "sophisticatedbackpacks"));
 	}
 	@Override
 	protected Arguments parseArguments(JsonObject args, String description) {
 		requireOnly(args, Set.of("slot", "item", "inventorySlot", "enabled"), description);
 		int inventorySlot = optionalNonNegativeInt(args, "inventorySlot", 0, description);
-		if (inventorySlot > 35) {
-			throw new IllegalArgumentException(description + " inventorySlot must be between 0 and 35");
+		if (inventorySlot > 40) {
+			throw new IllegalArgumentException(description + " inventorySlot must be between 0 and 40");
 		}
 		boolean enabled = true;
 		if (args.has("enabled")) {

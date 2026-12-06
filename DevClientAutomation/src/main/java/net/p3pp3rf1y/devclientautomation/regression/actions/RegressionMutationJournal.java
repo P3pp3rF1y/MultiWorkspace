@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -398,18 +399,39 @@ public final class RegressionMutationJournal {
 	}
 	public void recordDeathRespawnRules(ServerLevel level) {
 		String key = level.dimension().location().toString();
-		if (gameRules.containsKey(key)) {
+		CompoundTag previous = gameRules.get(key);
+		if (previous != null && previous.contains("keepInventory", Tag.TAG_BYTE)) {
 			return;
 		}
-		CompoundTag entry = new CompoundTag();
+		CompoundTag entry = previous == null ? new CompoundTag() : previous.copy();
 		entry.putString("dimension", key);
 		entry.putBoolean("keepInventory", level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY));
 		entry.putBoolean("immediateRespawn", level.getGameRules().getBoolean(GameRules.RULE_DO_IMMEDIATE_RESPAWN));
+		persistWorldSettings(key, previous, entry);
+	}
+
+	public void recordDayTime(ServerLevel level) {
+		String key = level.dimension().location().toString();
+		CompoundTag previous = gameRules.get(key);
+		if (previous != null && previous.contains("dayTime", Tag.TAG_LONG)) {
+			return;
+		}
+		CompoundTag entry = previous == null ? new CompoundTag() : previous.copy();
+		entry.putString("dimension", key);
+		entry.putLong("dayTime", level.getDayTime());
+		persistWorldSettings(key, previous, entry);
+	}
+
+	private void persistWorldSettings(String key, CompoundTag previous, CompoundTag entry) {
 		gameRules.put(key, entry);
 		try {
 			persist();
 		} catch (RuntimeException e) {
-			gameRules.remove(key);
+			if (previous == null) {
+				gameRules.remove(key);
+			} else {
+				gameRules.put(key, previous);
+			}
 			throw e;
 		}
 	}
@@ -460,9 +482,14 @@ public final class RegressionMutationJournal {
 		for (CompoundTag entry : gameRules.values()) {
 			try {
 				ServerLevel level = level(player, entry);
-				level.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(entry.getBoolean("keepInventory"), level.getServer());
+				if (entry.contains("keepInventory", Tag.TAG_BYTE)) {
+					level.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(entry.getBoolean("keepInventory"), level.getServer());
+				}
 				if (entry.contains("immediateRespawn", 1)) {
 					level.getGameRules().getRule(GameRules.RULE_DO_IMMEDIATE_RESPAWN).set(entry.getBoolean("immediateRespawn"), level.getServer());
+				}
+				if (entry.contains("dayTime", Tag.TAG_LONG)) {
+					level.setDayTime(entry.getLong("dayTime"));
 				}
 			} catch (RuntimeException e) {
 				failures.add("game rule " + entry.getString("dimension") + ": " + e.getMessage());

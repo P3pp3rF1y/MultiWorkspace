@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 2,
+  "suiteId": "backpack-sleeping",
+  "requires": [],
+  "isolation": "testCell",
+  "fixtures": {
+    "placed-sleeping-backpack-menu": [
+      {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+      {"id": "backpack", "action": "backpack.createInMainHand", "args": {"tier": "leather"}},
+      {"id": "upgrade", "action": "fixture.backpack.setUpgrade", "args": {"item": "sophisticatedbackpacks:sleeping_upgrade"}},
+      {"id": "place", "action": "backpack.placeHeld"},
+      {"id": "placed", "action": "await.backpackBlock"},
+      {"id": "clear-hand", "action": "player.clearMainHand"},
+      {"id": "open", "action": "player.useTargetBlock"},
+      {"id": "menu", "action": "await.menu"},
+      {"id": "tab", "action": "menu.openUpgradeTab"}
+    ]
+  },
+  "tests": [
+    {
+      "id": "placed-backpack-deploys-and-packs-sleeping-bag",
+      "tags": ["backpack", "sleeping", "menu", "deployment"],
+      "timeoutTicks": 600,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "initially-packed", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment"},
+        {"id": "pack", "action": "menu.clickSleepingControl"},
+        {"id": "packed", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}}
+      ]
+    },
+    {
+      "id": "key-setting-survives-deploy-and-pack",
+      "tags": ["backpack", "sleeping", "menu", "settings"],
+      "timeoutTicks": 600,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "key-disabled-by-default", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}},
+        {"id": "enable-key", "action": "menu.clickSleepingControl", "args": {"control": "key"}},
+        {"id": "key-enabled", "action": "assert.sleepingBagDeployment", "args": {"deployed": false, "keyEnabled": true}},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed-with-key-enabled", "action": "assert.sleepingBagDeployment", "args": {"keyEnabled": true}},
+        {"id": "pack", "action": "menu.clickSleepingControl"},
+        {"id": "packed-with-key-enabled", "action": "assert.sleepingBagDeployment", "args": {"deployed": false, "keyEnabled": true}},
+        {"id": "disable-key", "action": "menu.clickSleepingControl", "args": {"control": "key"}},
+        {"id": "key-disabled", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}}
+      ]
+    },
+    {
+      "id": "sleeping-bag-deployment-survives-block-entity-reload",
+      "tags": ["backpack", "sleeping", "reload", "lifecycle"],
+      "timeoutTicks": 700,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment"},
+        {"id": "close", "action": "menu.close"},
+        {"id": "reload-deployment", "action": "fixture.sleepingBag.reloadBlockEntities"},
+        {"id": "reloaded-deployment", "action": "assert.sleepingBagDeployment"},
+        {"id": "reopen", "action": "player.useTargetBlock"},
+        {"id": "reopened-menu", "action": "await.menu"},
+        {"id": "reopened-tab", "action": "menu.openUpgradeTab"},
+        {"id": "pack-after-reload", "action": "menu.clickSleepingControl"},
+        {"id": "packed", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}}
+      ]
+    },
+    {
+      "id": "sleep-eligibility-preserves-spawn-and-sleeping-bag",
+      "tags": ["backpack", "sleeping", "spawn", "lifecycle"],
+      "timeoutTicks": 900,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment"},
+        {"id": "close", "action": "menu.close"},
+        {"id": "day", "action": "fixture.world.setDayTime", "args": {"time": 1000}},
+        {"id": "reject-day-sleep-preserve-spawn", "action": "player.useSleepingBag", "args": {"sleeping": false}},
+        {"id": "night", "action": "fixture.world.setDayTime"},
+        {"id": "sleep-preserve-spawn", "action": "player.useSleepingBag"},
+        {"id": "morning", "action": "fixture.world.setDayTime", "args": {"time": 1000}},
+        {"id": "wake-leaves-sleeping-bag-placed", "action": "assert.sleepingBagDeployment", "args": {"awake": true}},
+        {"id": "reopen", "action": "player.useTargetBlock"},
+        {"id": "reopened-menu", "action": "await.menu"},
+        {"id": "reopened-tab", "action": "menu.openUpgradeTab"},
+        {"id": "pack-after-waking", "action": "menu.clickSleepingControl"},
+        {"id": "packed", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}}
+      ]
+    },
+    {
+      "id": "head-support-loss-packs-sleeping-bag",
+      "tags": ["backpack", "sleeping", "support", "lifecycle"],
+      "timeoutTicks": 600,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment"},
+        {"id": "close", "action": "menu.close"},
+        {"id": "remove-head-support", "action": "world.removeSleepingBagSupport", "args": {"part": "head"}},
+        {"id": "packed-with-foot-still-supported", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}}
+      ]
+    },
+    {
+      "id": "occupied-foot-support-loss-wakes-and-packs",
+      "tags": ["backpack", "sleeping", "support", "lifecycle"],
+      "timeoutTicks": 700,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment"},
+        {"id": "close", "action": "menu.close"},
+        {"id": "night", "action": "fixture.world.setDayTime"},
+        {"id": "sleep", "action": "player.useSleepingBag"},
+        {"id": "remove-foot-support", "action": "world.removeSleepingBagSupport", "args": {"part": "foot"}},
+        {"id": "awake-packed-with-head-still-supported", "action": "assert.sleepingBagDeployment", "args": {"deployed": false}}
+      ]
+    },
+    {
+      "id": "backpack-removal-cleans-up-occupied-sleeping-bag",
+      "tags": ["backpack", "sleeping", "destruction", "lifecycle"],
+      "timeoutTicks": 700,
+      "steps": [
+        {"id": "prepare", "fixture": "placed-sleeping-backpack-menu"},
+        {"id": "deploy", "action": "menu.clickSleepingControl"},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment"},
+        {"id": "close", "action": "menu.close"},
+        {"id": "night", "action": "fixture.world.setDayTime"},
+        {"id": "sleep", "action": "player.useSleepingBag"},
+        {"id": "force-remove-backpack", "action": "world.removeTargetBlock", "args": {"mode": "setAir"}},
+        {"id": "awake-with-no-orphan-halves", "action": "assert.sleepingBagDeployment", "args": {"deployed": false, "backpackPresent": false}}
+      ]
+    },
+    {
+      "id": "sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot",
+      "tags": ["backpack", "sleeping", "deployment", "pickup"],
+      "timeoutTicks": 700,
+      "steps": [
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "wear-backpack", "action": "player.setInventorySlot", "args": {"slot": 38, "item": "sophisticatedbackpacks:backpack", "count": 1, "clearMatching": true}},
+        {"id": "upgrade", "action": "fixture.backpack.setUpgrade", "args": {"inventorySlot": 38, "item": "sophisticatedbackpacks:sleeping_upgrade"}},
+        {"id": "open", "action": "input.backpackKeybind", "args": {"operation": "open"}},
+        {"id": "menu", "action": "await.menu", "args": {"kind": "backpackItem"}},
+        {"id": "tab", "action": "menu.openUpgradeTab"},
+        {"id": "enable-key", "action": "menu.clickSleepingControl", "args": {"control": "key"}},
+        {"id": "close", "action": "menu.close"},
+        {"id": "deploy", "action": "input.backpackKeybind", "args": {"operation": "blockInteraction"}},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment", "args": {"keyEnabled": true}},
+        {"id": "reload-deployment", "action": "fixture.sleepingBag.reloadBlockEntities"},
+        {"id": "pick-up", "action": "backpack.pickupPlaced"},
+        {"id": "restored-chest-slot", "action": "assert.sleepingBagDeployment", "args": {"deployed": false, "backpackPresent": false, "returnedSlot": 38}}
+      ]
+    }
+  ]
+}

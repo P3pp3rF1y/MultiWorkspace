@@ -66,6 +66,7 @@ class SharedJvmContractTest {
 			assert.sableTank|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			assert.settingsSelection|2|minecraft:client,sophisticatedcore
 			assert.shulkerPreviewState|1|minecraft:client,sophisticatedstorage
+			assert.sleepingBagDeployment|6|minecraft:client,sophisticatedbackpacks
 			assert.sortMode|1|minecraft:client,sophisticatedcore
 			assert.storage.compression|1|minecraft:client,sophisticatedstorage
 			assert.storageResources|1|minecraft:client,sophisticatedstorage,sophisticatedstorageinmotion
@@ -110,7 +111,7 @@ class SharedJvmContractTest {
 			exercise.storage.compressionAutomation|1|minecraft:client,sophisticatedstorage
 			exercise.storage.compressionFront|1|minecraft:client,sophisticatedstorage
 			fixture.backpack.setHeldJukeboxDisc|2|minecraft:client,sophisticatedbackpacks
-			fixture.backpack.setUpgrade|1|minecraft:client,sophisticatedbackpacks
+			fixture.backpack.setUpgrade|2|minecraft:client,sophisticatedbackpacks
 			fixture.block.set|1|minecraft:client
 			fixture.chunk.reloadBlockEntities|2|minecraft:client,sophisticatedstorage
 			fixture.controller.reload|1|minecraft:client,sophisticatedstorage
@@ -140,6 +141,7 @@ class SharedJvmContractTest {
 			fixture.player.copyInventoryItem|1|minecraft:client
 			fixture.player.setGameMode|1|minecraft:client
 			fixture.region.reset|3|minecraft:client
+			fixture.sleepingBag.reloadBlockEntities|1|minecraft:client,sophisticatedbackpacks
 			fixture.storage.compression|1|minecraft:client,sophisticatedstorage
 			fixture.storage.contentsFilter|1|minecraft:client,sophisticatedstorage
 			fixture.storage.createLockTool|1|minecraft:client,sophisticatedstorage
@@ -149,6 +151,8 @@ class SharedJvmContractTest {
 			fixture.tank.recoverDrop|1|minecraft:client,sophisticatedstorage
 			fixture.tank.reload|1|minecraft:client,sophisticatedstorage
 			fixture.tank.spawnExperience|1|minecraft:client,sophisticatedstorage
+			fixture.world.setDayTime|1|minecraft:client
+			input.backpackKeybind|1|minecraft:client,sophisticatedbackpacks
 			input.chatCommand|1|minecraft:client
 			input.dragInventoryInteractionGroup|1|minecraft:client,sophisticatedinventoryinteractions
 			input.inventoryInteractionKeybind|2|minecraft:client,sophisticatedinventoryinteractions
@@ -159,6 +163,7 @@ class SharedJvmContractTest {
 			menu.clickPlayerInventorySlot|1|minecraft:client
 			menu.clickPumpControl|1|minecraft:client,sophisticatedcore
 			menu.clickSettingsControl|1|minecraft:client,sophisticatedcore
+			menu.clickSleepingControl|1|minecraft:client,sophisticatedbackpacks
 			menu.clickSlot|1|minecraft:client,sophisticatedbackpacks
 			menu.clickSortControl|1|minecraft:client,sophisticatedcore
 			menu.clickStorageSettings|1|minecraft:client,sophisticatedcore
@@ -201,6 +206,7 @@ class SharedJvmContractTest {
 			player.useHeldItemOnTarget|2|minecraft:client
 			player.useMountedTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			player.useMovingStorage|1|minecraft:client,sophisticatedstorageinmotion
+			player.useSleepingBag|1|minecraft:client,sophisticatedbackpacks
 			player.useTankSegment|1|minecraft:client,sophisticatedstorage
 			player.useTargetBlock|1|minecraft:client
 			player.useWaterBucketAtTarget|1|minecraft:client
@@ -211,6 +217,7 @@ class SharedJvmContractTest {
 			sable.assembleConnected|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			storage.linkBlock|1|minecraft:client,sophisticatedstorage
 			storage.setBlockSlot|2|minecraft:client,sophisticatedstorage
+			world.removeSleepingBagSupport|1|minecraft:client,sophisticatedbackpacks
 			world.removeTargetBlock|1|minecraft:client,sophisticatedstorage
 			world.reopen|1|minecraft:client
 			""";
@@ -253,6 +260,13 @@ class SharedJvmContractTest {
 			fixture.tank.reload
 			diagnostic.screenshot
 			menu.clickPumpControl
+			menu.clickSleepingControl
+			assert.sleepingBagDeployment
+			fixture.world.setDayTime
+			player.useSleepingBag
+			fixture.sleepingBag.reloadBlockEntities
+			world.removeSleepingBagSupport
+			input.backpackKeybind
 			menu.clickTankGauge
 			menu.clickSortControl
 			assert.sortMode
@@ -412,12 +426,13 @@ class SharedJvmContractTest {
 			"assert.menu", "assert.settingsSelection", "assert.movingStorageTierUpgradeRecipe", "assert.storageTierUpgradeRecipe", "await.menu",
 			"backpack.placeHeld", "backpack.useOnStorage", "fixture.chunk.reloadBlockEntities", "player.setInventorySlot", "player.breakTargetBlock",
 			"storage.setBlockSlot", "assert.movingForgedRejected", "assert.controllerSharedGroup", "player.useHeldItemOnTarget",
-			"fixture.backpack.setHeldJukeboxDisc", "assert.heldBackpackJukeboxPlayback", "capability.tankFluid");
+			"fixture.backpack.setHeldJukeboxDisc", "fixture.backpack.setUpgrade", "assert.heldBackpackJukeboxPlayback", "capability.tankFluid");
 	private static final String CANONICAL_SUITE_TESTS = """
 			backpack-menu:held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta
 			backpack-jukebox-death:held-backpack-jukebox-keep-inventory-death-stops-and-replays,advanced-held-backpack-jukebox-death-replays-immediately,advanced-jukebox-death-replays-after-expiry
 			reliquary-resurrection:generic-kill-without-rescue-item-completes-death,generic-kill-preserves-angelheart-vial,generic-kill-preserves-phoenix-down,generic-kill-preserves-both-rescue-items,ordinary-fire-rescues-with-angelheart-vial,ordinary-wither-rescues-with-phoenix-down,ordinary-generic-rescues-with-angelheart-vial,ordinary-generic-prefers-angelheart-vial-before-phoenix-down,lethal-damage-rejects-creative-immunity,player-health-observes-server-and-client-state,player-health-reports-server-below-minimum
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot
 			backpack-filters:basic-filter-input-allow-diamond-block-redstone,advanced-filter-input-allow-diamond-block-redstone,basic-filter-output-block-redstone-allow-diamond,advanced-filter-output-block-redstone-allow-diamond
 			backpack-restock:basic-restock-allow-diamond,advanced-restock-allow-diamond,basic-restock-block-redstone,advanced-restock-block-redstone,basic-restock-empty-barrel,advanced-restock-empty-barrel
 			backpack-pickup:basic-pickup-allows-diamond,basic-pickup-blocks-redstone,basic-pickup-full-backpack-falls-back-to-player,advanced-pickup-allows-diamond,advanced-pickup-blocks-redstone,advanced-pickup-full-backpack-falls-back-to-player
@@ -458,16 +473,16 @@ class SharedJvmContractTest {
 	@Test
 	void registryMatchesCanonicalActionMetadata() {
 		Map<String, RegressionActionMetadata> actions = new RegressionActionRegistry().all();
-		assertEquals(192, actions.size());
+		assertEquals(199, actions.size());
 		String actual = actions.values().stream().sorted(Comparator.comparing(RegressionActionMetadata::id))
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
-		assertEquals(192, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(199, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(REVISION_TWO, actions.values().stream().filter(metadata -> metadata.revision().equals("2")).map(RegressionActionMetadata::id)
 				.collect(java.util.stream.Collectors.toSet()));
-		assertTrue(actions.values().stream()
-				.allMatch(metadata -> metadata.revision().equals("1") || metadata.revision().equals("2") || metadata.revision().equals("3")));
+		assertTrue(actions.values().stream().allMatch(metadata -> Set.of("1", "2", "3").contains(metadata.revision())
+				|| metadata.id().equals("assert.sleepingBagDeployment") && metadata.revision().equals("6")));
 		assertTrue(actions.values().stream()
 				.allMatch(metadata -> metadata.dependencies().contains("minecraft:client") || metadata.id().equals("recipeviewer.dropSettingsGhost")));
 		assertEquals(CANONICAL_ACTION_ORDER.strip(), String.join("\n", actions.keySet()));
@@ -537,10 +552,10 @@ class SharedJvmContractTest {
 	void catalogMapsStrictlyParsedSuiteTestsForTheOfficialRunner() {
 		Map<String, RegressionSuite> suites = RegressionCoordinator.loadSuites();
 		JsonObject catalog = json(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites));
-		assertEquals(39, suites.size());
-		assertEquals(344, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(40, suites.size());
+		assertEquals(352, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
-		assertEquals(192, catalog.getAsJsonObject("actions").size());
+		assertEquals(199, catalog.getAsJsonObject("actions").size());
 		assertEquals(CANONICAL_SUITE_TESTS.strip().lines().toList(), suites.values().stream()
 				.map(suite -> suite.suiteId() + ":" + String.join(",", suite.tests().stream().map(RegressionTest::id).toList())).toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), catalog.getAsJsonObject("actions").keySet().stream().toList());
