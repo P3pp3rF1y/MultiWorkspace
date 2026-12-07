@@ -1,0 +1,45 @@
+def selectedFiles = findProperty("spotlessFiles")?.toString()?.split(/\s*,\s*/)
+
+spotless {
+    enforceCheck = false
+
+    java {
+        target selectedFiles == null ? "src/*/java/**/*.java" : selectedFiles.findAll { it.endsWith(".java") }
+
+        eclipse().configFile "$projectDir/codeformat/eclipse-java-format.xml"
+        importOrder "", "javax", "java", "\\#"
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+
+    groovyGradle {
+        target selectedFiles == null ? "*.gradle" : selectedFiles.findAll { it.endsWith(".gradle") }
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+
+    format("modelJson") {
+        def modelFiles = fileTree(projectDir) {
+            include "src/main/resources/assets/*/models/**/*.json"
+        }
+        if (selectedFiles != null) {
+            def modelPatterns = selectedFiles.findAll { it.endsWith(".json") }
+            modelFiles = modelPatterns.isEmpty() ? files() : modelFiles.matching { include modelPatterns }
+        }
+        target modelFiles
+        lineEndings = "PRESERVE"
+
+        custom("Blockbench line breaks") { String json ->
+            // Keep the surrounding layout and fold only model vectors and face/rotation records.
+            def inline = { String value ->
+                value[0] + value.substring(1, value.length() - 1).trim().replaceAll(/\h*\n\h*/, " ") + value[-1]
+            }
+            json.replaceAll(/(?m)^(\h*"(?:texture_size|from|to|origin|uv|rotation|translation|scale)"\h*:\h*)(\[[\d.eE+,\s-]*\n[\d.eE+,\s-]*\])/) { match, prefix, value ->
+                prefix + inline(value)
+            }.replaceAll(/(?m)^(\h*"(?:north|east|south|west|up|down|rotation)"\h*:\h*)(\{\h*\n[^{}]*?\n\h*\})/) { match, prefix, value ->
+                prefix + inline(value)
+            }
+        }
+    }
+}
