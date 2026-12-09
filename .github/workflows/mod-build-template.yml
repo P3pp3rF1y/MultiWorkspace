@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: gate
     outputs:
+      gradle_bootstrap_artifact_id: ${{ steps.upload-gradle-bootstrap.outputs.artifact-id }}
       embed_title: ${{ steps.embed.outputs.EMBED_TITLE }}
       embed_url: ${{ steps.embed.outputs.EMBED_URL }}
       embed_author_name: ${{ steps.embed.outputs.EMBED_AUTHOR_NAME }}
@@ -75,6 +76,36 @@ jobs:
             ~/.gradle/caches/neoformruntime/intermediate_results
           key: gradle-v5-neoforge-runtime-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/*.gradle', '!**/build/**', '!**/.gradle/**', '**/gradle.properties', '**/gradle/wrapper/gradle-wrapper.properties') }}
 
+      - name: Resolve Gradle configuration dependencies
+        id: gradle-bootstrap
+        continue-on-error: true
+        uses: nick-invision/retry@v3
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          command: ./gradlew --no-daemon help
+
+      - name: Package Gradle configuration dependencies
+        id: package-gradle-bootstrap
+        if: steps.gradle-bootstrap.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          # Snapshot before build resolves the Minecraft, mod, and test dependencies.
+          modules="$HOME/.gradle/caches/modules-2"
+          archive="$RUNNER_TEMP/gradle-bootstrap.tar.gz"
+          paths=(files-2.1 metadata-2.106)
+          if [[ -d "$modules/resources-2.1" ]]; then
+            paths+=(resources-2.1)
+          fi
+          tar -czf "$archive" -C "$modules" "${paths[@]}"
+          size=$(wc -c < "$archive")
+          if (( size > 25 * 1024 * 1024 )); then
+            echo "::warning::Gradle configuration archive is $size bytes, over the 25 MiB limit; skipping upload."
+            exit 0
+          fi
+          printf 'ready=true\n' >> "$GITHUB_OUTPUT"
+
       - name: Build with Gradle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -106,6 +137,18 @@ jobs:
             ~/.gradle/caches/neoformruntime/artifacts
             ~/.gradle/caches/neoformruntime/intermediate_results
           key: ${{ steps.neoformruntime-cache.outputs.cache-primary-key }}
+
+      - name: Upload Gradle configuration dependencies
+        id: upload-gradle-bootstrap
+        if: steps.package-gradle-bootstrap.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: gradle-bootstrap-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gradle-bootstrap.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload Gradle reports
         if: always()
@@ -184,7 +227,34 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Restore Gradle dependency metadata
+      - &download_gradle_bootstrap
+        name: Download Gradle configuration dependencies
+        id: download-gradle-bootstrap
+        if: needs.build.outputs.gradle_bootstrap_artifact_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.build.outputs.gradle_bootstrap_artifact_id }}
+          path: ${{ runner.temp }}/gradle-bootstrap
+
+      - &restore_gradle_bootstrap
+        name: Restore Gradle configuration dependencies
+        id: restore-gradle-bootstrap
+        if: steps.download-gradle-bootstrap.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          # Leave the Gradle cache untouched if the archive cannot be extracted.
+          cache="$HOME/.gradle/caches"
+          mkdir -p "$cache"
+          staging=$(mktemp -d "$cache/.gradle-bootstrap.XXXXXX")
+          trap 'rm -rf -- "$staging"' EXIT
+          tar -xzf "$RUNNER_TEMP/gradle-bootstrap/gradle-bootstrap.tar.gz" -C "$staging"
+          mv -T -- "$staging" "$cache/modules-2"
+
+      - &restore_gradle_metadata
+        name: Restore Gradle dependency metadata
+        if: steps.restore-gradle-bootstrap.outcome != 'success'
         uses: actions/cache/restore@v5
         with:
           path: ~/.gradle/caches/modules-2/metadata-2.106
@@ -326,11 +396,9 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Restore Gradle dependency metadata
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.gradle/caches/modules-2/metadata-2.106
-          key: gradle-v5-neoforge-dependency-metadata-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/*.gradle', '!**/build/**', '!**/.gradle/**', '**/gradle.properties', '**/gradle/wrapper/gradle-wrapper.properties') }}
+      - *download_gradle_bootstrap
+      - *restore_gradle_bootstrap
+      - *restore_gradle_metadata
 
       - uses: actions/download-artifact@v7
         with:
@@ -363,11 +431,9 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Restore Gradle dependency metadata
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.gradle/caches/modules-2/metadata-2.106
-          key: gradle-v5-neoforge-dependency-metadata-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/*.gradle', '!**/build/**', '!**/.gradle/**', '**/gradle.properties', '**/gradle/wrapper/gradle-wrapper.properties') }}
+      - *download_gradle_bootstrap
+      - *restore_gradle_bootstrap
+      - *restore_gradle_metadata
 
       - uses: actions/download-artifact@v7
         with:
@@ -396,11 +462,9 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Restore Gradle dependency metadata
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.gradle/caches/modules-2/metadata-2.106
-          key: gradle-v5-neoforge-dependency-metadata-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/*.gradle', '!**/build/**', '!**/.gradle/**', '**/gradle.properties', '**/gradle/wrapper/gradle-wrapper.properties') }}
+      - *download_gradle_bootstrap
+      - *restore_gradle_bootstrap
+      - *restore_gradle_metadata
 
       - uses: actions/download-artifact@v7
         with:
