@@ -36,7 +36,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: gate
     outputs:
-      gradle_bootstrap_artifact_id: ${{ steps.upload-gradle-bootstrap.outputs.artifact-id }}
       embed_title: ${{ steps.embed.outputs.EMBED_TITLE }}
       embed_url: ${{ steps.embed.outputs.EMBED_URL }}
       embed_author_name: ${{ steps.embed.outputs.EMBED_AUTHOR_NAME }}
@@ -60,7 +59,8 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Restore Gradle configuration archive
+      - &restore_gradle_bootstrap_archive
+        name: Restore Gradle configuration archive
         id: gradle-bootstrap-cache
         continue-on-error: true
         uses: actions/cache/restore@v5
@@ -68,12 +68,13 @@ jobs:
           path: ${{ runner.temp }}/gradle-bootstrap.tar.gz
           key: gradle-v1-bootstrap-${{ runner.os }}-${{ runner.arch }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle/libs.versions.toml', '**/gradle/wrapper/gradle-wrapper.properties', '!**/build/**', '!**/.gradle/**') }}
 
-      - name: Restore Gradle configuration dependencies
-        id: restore-gradle-bootstrap
+      - &extract_gradle_bootstrap_archive
+        name: Extract Gradle configuration archive
+        id: extract-gradle-bootstrap
         if: steps.gradle-bootstrap-cache.outputs.cache-hit == 'true'
         continue-on-error: true
         shell: bash
-        run: &extract_gradle_bootstrap |
+        run: |
           # Leave the Gradle cache untouched if the archive cannot be extracted.
           cache="$HOME/.gradle/caches"
           mkdir -p "$cache"
@@ -89,7 +90,7 @@ jobs:
         with:
           path: ~/.gradle/caches/modules-2/metadata-2.106
           key: gradle-v5-neoforge-dependency-metadata-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/*.gradle', '!**/build/**', '!**/.gradle/**', '**/gradle.properties', '**/gradle/wrapper/gradle-wrapper.properties') }}
-          lookup-only: ${{ steps.restore-gradle-bootstrap.outcome == 'success' }}
+          lookup-only: ${{ steps.extract-gradle-bootstrap.outcome == 'success' }}
 
       - name: Restore NeoForm runtime cache
         id: neoformruntime-cache
@@ -102,7 +103,10 @@ jobs:
 
       - name: Resolve Gradle configuration dependencies
         id: gradle-bootstrap
-        if: steps.restore-gradle-bootstrap.outcome != 'success'
+        if: >-
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          steps.gradle-bootstrap-cache.outputs.cache-primary-key != '' &&
+          steps.gradle-bootstrap-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: nick-invision/retry@v3
         with:
@@ -126,7 +130,7 @@ jobs:
           tar -czf "$archive" -C "$modules" "${paths[@]}"
           size=$(wc -c < "$archive")
           if (( size > 25 * 1024 * 1024 )); then
-            echo "::warning::Gradle configuration archive is $size bytes, over the 25 MiB limit; skipping cache save and upload."
+            echo "::warning::Gradle configuration archive is $size bytes, over the 25 MiB limit; skipping cache save."
             exit 0
           fi
           printf 'ready=true\n' >> "$GITHUB_OUTPUT"
@@ -164,28 +168,12 @@ jobs:
           key: ${{ steps.neoformruntime-cache.outputs.cache-primary-key }}
 
       - name: Save Gradle configuration archive
-        if: >-
-          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-          steps.gradle-bootstrap-cache.outputs.cache-primary-key != '' &&
-          steps.gradle-bootstrap-cache.outputs.cache-hit != 'true' &&
-          steps.package-gradle-bootstrap.outputs.ready == 'true'
+        if: steps.package-gradle-bootstrap.outputs.ready == 'true'
         continue-on-error: true
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/gradle-bootstrap.tar.gz
           key: ${{ steps.gradle-bootstrap-cache.outputs.cache-primary-key }}
-
-      - name: Upload Gradle configuration dependencies
-        id: upload-gradle-bootstrap
-        if: steps.restore-gradle-bootstrap.outcome == 'success' || steps.package-gradle-bootstrap.outputs.ready == 'true'
-        continue-on-error: true
-        uses: actions/upload-artifact@v6
-        with:
-          name: gradle-bootstrap-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/gradle-bootstrap.tar.gz
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Upload Gradle reports
         if: always()
@@ -264,27 +252,12 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - &download_gradle_bootstrap
-        name: Download Gradle configuration dependencies
-        id: download-gradle-bootstrap
-        if: needs.build.outputs.gradle_bootstrap_artifact_id != ''
-        continue-on-error: true
-        uses: actions/download-artifact@v7
-        with:
-          artifact-ids: ${{ needs.build.outputs.gradle_bootstrap_artifact_id }}
-          path: ${{ runner.temp }}
-
-      - &restore_gradle_bootstrap
-        name: Restore Gradle configuration dependencies
-        id: restore-gradle-bootstrap
-        if: steps.download-gradle-bootstrap.outcome == 'success'
-        continue-on-error: true
-        shell: bash
-        run: *extract_gradle_bootstrap
+      - *restore_gradle_bootstrap_archive
+      - *extract_gradle_bootstrap_archive
 
       - &restore_gradle_metadata
         name: Restore Gradle dependency metadata
-        if: steps.restore-gradle-bootstrap.outcome != 'success'
+        if: steps.extract-gradle-bootstrap.outcome != 'success'
         uses: actions/cache/restore@v5
         with:
           path: ~/.gradle/caches/modules-2/metadata-2.106
@@ -426,8 +399,8 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - *download_gradle_bootstrap
-      - *restore_gradle_bootstrap
+      - *restore_gradle_bootstrap_archive
+      - *extract_gradle_bootstrap_archive
       - *restore_gradle_metadata
 
       - uses: actions/download-artifact@v7
@@ -461,8 +434,8 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - *download_gradle_bootstrap
-      - *restore_gradle_bootstrap
+      - *restore_gradle_bootstrap_archive
+      - *extract_gradle_bootstrap_archive
       - *restore_gradle_metadata
 
       - uses: actions/download-artifact@v7
@@ -492,8 +465,8 @@ jobs:
           path: ~/.gradle/wrapper
           key: gradle-v4-wrapper-${{ runner.os }}-jdk${{ env.JAVA_VERSION }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - *download_gradle_bootstrap
-      - *restore_gradle_bootstrap
+      - *restore_gradle_bootstrap_archive
+      - *extract_gradle_bootstrap_archive
       - *restore_gradle_metadata
 
       - uses: actions/download-artifact@v7
