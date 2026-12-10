@@ -33,4 +33,11 @@ public abstract class BackgroundMouseHandlerMixin {
 			callback.cancel();
 		}
 	}
+
+	@Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
+	private void preventNativeButtonInput(long window, int button, int action, int modifiers, CallbackInfo callback) {
+		if (BackgroundInputPolicy.enabled() && !VirtualInputState.virtualMousePress()) {
+			callback.cancel();
+		}
+	}
 }

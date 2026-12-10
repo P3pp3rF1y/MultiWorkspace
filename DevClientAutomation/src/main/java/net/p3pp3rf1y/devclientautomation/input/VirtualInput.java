@@ -22,7 +22,8 @@ public final class VirtualInput {
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		VirtualInputState.setHeldMouseButton(button);
-		((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 1, 0);
+		VirtualInputState
+				.withVirtualMousePress(() -> ((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 1, 0));
 	}
 
 	public static void releaseMouseButton() {
@@ -33,7 +34,8 @@ public final class VirtualInput {
 		Minecraft minecraft = Minecraft.getInstance();
 		try {
 			VirtualInputState.withModifiers(0, () -> {
-				((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 0, 0);
+				VirtualInputState.withVirtualMousePress(
+						() -> ((MouseHandlerAccess) minecraft.mouseHandler).pressVirtualButton(minecraft.getWindow().getWindow(), button, 0, 0));
 				return null;
 			});
 		} finally {
