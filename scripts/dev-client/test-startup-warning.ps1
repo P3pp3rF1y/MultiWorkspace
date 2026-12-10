@@ -26,9 +26,9 @@ foreach ($mode in 'startup-warning','startup-wrong-version','startup-fatal','sta
         $clicks = @($requests | Where-Object path -eq '/click-widget')
         $loads = @($requests | Where-Object path -eq '/world/load')
         if ($mode -eq 'startup-warning') {
-            if ($clicks.Count -ne 1 -or $clicks[0].text -cne 'Proceed to main menu' -or $loads.Count -ne 1 -or
+            if ($clicks.Count -ne 1 -or $clicks[0].index -ne 2 -or $loads.Count -ne 1 -or
                 [array]::IndexOf(@($requests.path), '/click-widget') -ge [array]::IndexOf(@($requests.path), '/world/load') -or
-                -not $ready.state.playerLoaded) { throw '26.2 warning was not acknowledged exactly before loading the world' }
+                -not $ready.loadingWarningContinued -or -not $ready.state.playerLoaded) { throw '26.2 warning was not acknowledged exactly before loading the world' }
         } elseif ($clicks.Count -ne 0 -or $loads.Count -ne 0) { throw "${mode}: startup accepted a non-qualifying screen" }
         $cases += @{ mode = $mode; ok = $true; clicks = $clicks.Count; worldLoads = $loads.Count }
     } finally {

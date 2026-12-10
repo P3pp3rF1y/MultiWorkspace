@@ -395,7 +395,7 @@ dependencies {
         case "rei":
             runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
             compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
-            compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+            runtimeOnly "dev.architectury:architectury-neoforge:${architectury_version}"
             break
         case "jei":
             runtimeOnly "mezz.jei:jei-${jei_mc_version}:${jei_version}"

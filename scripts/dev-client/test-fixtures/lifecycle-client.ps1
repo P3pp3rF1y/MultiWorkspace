@@ -47,13 +47,18 @@ try {
                     @{ host = '127.0.0.1'; port = 1; processId = 1 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Directory 'workspace/run/dev-client-automation.json')
                 }
                 if ($Mode -like 'startup-*') {
-                    $screenClass = if ($Mode -eq 'startup-fatal') { 'net.neoforged.neoforge.client.gui.OtherErrorScreen' } elseif ($startupClicked) { 'net.minecraft.client.gui.screens.TitleScreen' } else { 'net.neoforged.neoforge.client.gui.LoadingErrorScreen' }
+                    $screenClass = if ($startupClicked) { 'net.minecraft.client.gui.screens.TitleScreen' } else { 'net.neoforged.neoforge.client.gui.LoadingErrorScreen' }
                     @{ playerLoaded = $worldLoaded; screenSimpleName = $(if ($startupClicked) { 'TitleScreen' } else { 'LoadingErrorScreen' }); screenClass = $screenClass }
                 } else { @{ playerLoaded = $true; screenSimpleName = 'TitleScreen' } }
             }
             '/capabilities' { @{ ok = ($Mode -ne 'invalid-startup'); protocolVersion = 1; loader = 'neoforge'; minecraftVersion = $(if ($Mode -eq 'startup-wrong-version') { '26.3' } elseif ($Mode -like 'startup-*') { '26.2' } else { 'test' }); backgroundInput = $true } }
-            '/screen' { @{ screenClass = 'net.neoforged.neoforge.client.gui.LoadingErrorScreen'; widgets = @(@{ index = 2; message = 'Proceed to main menu'; active = ($Mode -ne 'startup-inactive'); visible = $true }) } }
-            '/click-widget' { $startupClicked = $body.text -ceq 'Proceed to main menu' -and -not $body.contains; @{ ok = $startupClicked } }
+            '/screen' {
+                $message = if ($Mode -eq 'startup-fatal') { 'Quit Game' } else { 'Proceed to main menu' }
+                @{ screenClass = 'net.neoforged.neoforge.client.gui.LoadingErrorScreen'; widgets = @(
+                    @{ index = 2; type = 'net.neoforged.neoforge.client.gui.widget.ExtendedButton'; message = $message; active = ($Mode -ne 'startup-inactive'); visible = $true }
+                ) }
+            }
+            '/click-widget' { $startupClicked = $body.index -eq 2; @{ ok = $startupClicked; index = $body.index } }
             '/world/load' { $worldLoaded = $true; @{ ok = $true } }
             '/regression/catalog' { @{ suiteTests = @{ 'proof-first' = @('one'); 'proof-second' = $(if ($Mode -in 'shared-mixed-skip','shared-mixed-error') { @('one','two','three') } else { @('one') }); 'proof-third' = @('one') } } }
             '/regression/run' {
@@ -91,7 +96,7 @@ try {
             }
             default { $exchange.Response.StatusCode = 404; @{ message = 'Unexpected fixture request' } }
         }
-        @{ path = $path; text = $(if ($body) { $body.text } else { $null }); suiteId = $(if ($body) { $body.suiteId } else { $null }); outcome = $outcome; at = [datetime]::UtcNow.ToString('o'); ownershipBeforeCase = $(if ($path -eq '/regression/run' -and $env:DCA_LIFECYCLE_ARTIFACT_DIRECTORY) {
+        @{ path = $path; text = $(if ($body) { $body.text } else { $null }); index = $(if ($body) { $body.index } else { $null }); suiteId = $(if ($body) { $body.suiteId } else { $null }); outcome = $outcome; at = [datetime]::UtcNow.ToString('o'); ownershipBeforeCase = $(if ($path -eq '/regression/run' -and $env:DCA_LIFECYCLE_ARTIFACT_DIRECTORY) {
                     (Test-Path -LiteralPath $env:DCA_LIFECYCLE_ARTIFACT_DIRECTORY -PathType Container) -and
                         [IO.Directory]::GetFiles($env:DCA_LIFECYCLE_ARTIFACT_DIRECTORY, 'client-ownership.json', [IO.SearchOption]::AllDirectories).Count -eq 1
                 } else { $null }) } | ConvertTo-Json -Compress | Add-Content -LiteralPath (Join-Path $Directory 'requests.jsonl')
