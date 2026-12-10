@@ -13,6 +13,7 @@ import dev.emi.emi.api.widget.GeneratedSlotWidget;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
+import dev.emi.emi.runtime.EmiReloadManager;
 import dev.emi.emi.screen.RecipeScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -36,18 +37,16 @@ public class EmiRecipeViewerAutomation implements RecipeViewerAutomation {
 
 	@Override
 	public String stateJson() {
-		Screen screen = Minecraft.getInstance().screen;
+		Minecraft minecraft = Minecraft.getInstance();
+		Screen screen = minecraft.screen;
 		JsonObject response = new JsonObject();
-		response.addProperty("ok", screen instanceof RecipeScreen);
+		response.addProperty("ok", minecraft.level == null || EmiReloadManager.isLoaded());
 		response.addProperty("viewer", id());
 		response.addProperty("searchText", EmiApi.getSearchText());
 		response.addProperty("indexStackCount", EmiApi.getIndexStacks().size());
 		response.addProperty("recipeCount", EmiApi.getRecipeManager().getRecipes().size());
 		response.addProperty("recipeScreenOpen", screen instanceof RecipeScreen);
 		response.addProperty("screenClass", screen == null ? null : screen.getClass().getName());
-		if (!(screen instanceof RecipeScreen)) {
-			response.addProperty("error", "EMI recipe screen did not open");
-		}
 		return response.toString();
 	}
 

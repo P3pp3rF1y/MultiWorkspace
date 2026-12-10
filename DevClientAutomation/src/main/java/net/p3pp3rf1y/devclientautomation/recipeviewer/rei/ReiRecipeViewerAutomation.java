@@ -13,6 +13,7 @@ import me.shedaniel.rei.api.client.view.ViewSearchBuilder;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
+import me.shedaniel.rei.api.common.plugins.PluginManager;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,6 +44,7 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 		response.addProperty("searchText", searchTextField == null ? null : searchTextField.getText());
 		response.addProperty("indexStackCount", EntryRegistry.getInstance().size());
 		response.addProperty("recipeCount", DisplayRegistry.getInstance().displaySize());
+		response.addProperty("reloading", PluginManager.areAnyReloading());
 		response.addProperty("recipeScreenOpen", isRecipeScreenOpen(screen));
 		response.addProperty("screenClass", screen == null ? null : screen.getClass().getName());
 		return response.toString();
