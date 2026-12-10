@@ -73,6 +73,7 @@
         {"id":"crafting","action":"await.vanillaMenu","args":{"kind":"crafting","saveAs":"crafting"}},
         {"id":"pick-up-source","action":"menu.clickVanillaSlot","args":{"slot":10}},
         {"id":"drag","action":"menu.dragVanillaSlot","args":{"source":10,"target":1,"frames":2,"releaseAtSource":false}},
+        {"id":"target-received-drag-contribution","action":"assert.vanillaMenuSlot","args":{"slot":1,"item":"minecraft:cobblestone","count":1}},
         {"id":"recover-target-contribution","action":"menu.clickVanillaSlot","args":{"slot":1}},
         {"id":"return-carried-item","action":"menu.clickVanillaSlot","args":{"slot":10}},
         {"id":"source-restored","action":"assert.inventoryCount","args":{"target":"player","item":"minecraft:cobblestone","count":1,"client":true}},

@@ -75,7 +75,8 @@ class SharedJvmContractTest {
 			assert.tank|2|minecraft:client,sophisticatedstorage
 			assert.tankCrafting|1|minecraft:client,sophisticatedstorageinmotion
 			assert.tankMenu|1|minecraft:client,sophisticatedstorage
-			assert.upgradeSlot|1|minecraft:client,sophisticatedcore
+			assert.upgradeSlot|2|minecraft:client,sophisticatedcore
+			assert.vanillaMenuSlot|1|minecraft:client
 			await.backpackBlock|1|minecraft:client,sophisticatedbackpacks
 			await.itemEntity|1|minecraft:client
 			await.menu|2|minecraft:client
@@ -100,6 +101,8 @@ class SharedJvmContractTest {
 			capability.mountedTankFluid|1|minecraft:client,sophisticatedstoragecreateintegration
 			capability.storageResourceCache|1|minecraft:client,sophisticatedstorage
 			capability.tankFluid|2|minecraft:client,sophisticatedstorage
+			capability.transferLinkedBackpackFluid|1|minecraft:client,sophisticatedbackpacks
+			capability.transferLinkedPumpFluid|1|minecraft:client,sophisticatedbackpacks
 			capability.transferStorageResource|1|minecraft:client,sophisticatedstorage,sophisticatedstorageinmotion
 			create.assembleTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			create.disassembleBackpack|1|minecraft:client,sophisticatedbackpackscreateintegration
@@ -192,7 +195,7 @@ class SharedJvmContractTest {
 			player.keepInventoryDeathRespawn|3|minecraft:client
 			player.lethalDamage|1|minecraft:client
 			player.openInventory|1|minecraft:client
-			player.placeHeldBlock|1|minecraft:client
+			player.placeHeldBlock|2|minecraft:client
 			player.placeMovingStorage|1|minecraft:client,sophisticatedstorageinmotion
 			player.reset|1|minecraft:client
 			player.selectHotbarSlot|1|minecraft:client
@@ -283,6 +286,8 @@ class SharedJvmContractTest {
 			fixture.linked.replaceRoot
 			fixture.backpack.setUpgrade
 			capability.transferStorageResource
+			capability.transferLinkedBackpackFluid
+			capability.transferLinkedPumpFluid
 			assert.storageResources
 			assert.storageTierUpgradeRecipe
 			assert.movingStorageTierUpgradeRecipe
@@ -386,6 +391,7 @@ class SharedJvmContractTest {
 			menu.clickVanillaSlot
 			menu.dragVanillaSlot
 			assert.shulkerPreviewState
+			assert.vanillaMenuSlot
 			fixture.openInventoryInteractionMenu
 			input.inventoryInteractionKeybind
 			assert.menu
@@ -420,7 +426,7 @@ class SharedJvmContractTest {
 			await.menuClosed
 			""";
 	private static final String CANONICAL_SUITE_TESTS = """
-			backpack-menu:held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta
+			backpack-menu:vanilla-workstation-actions-execute-with-valid-fixture,vanilla-workstation-actions-reject-invalid-context,vanilla-workstation-actions-cleanup-closes-screen,vanilla-workstation-harness-cleanup-restores-baseline,held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
 			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot
@@ -455,6 +461,7 @@ class SharedJvmContractTest {
 			linked-storage-restart:prepare-canonical-mob-and-stashed-items,verify-canonical-mob-and-stashed-items-after-server-restart
 			linked-storage-inception:canonical-installed-inception-rejects-disabled-and-enabled-child
 			linked-storage-fluid-lock:locked-barrel-filters-canonical-fluid,locked-chest-filters-canonical-fluid,locked-shulker-filters-canonical-fluid
+			linked-pump-fluid-transfer:input-from-other-linked-group,output-to-other-linked-group,input-from-ordinary-bucket,output-to-ordinary-bucket
 			linked-storage-interoperability:linked-shulker-stashes-into-backpack-canonical-inventory,storage-primary-crafts-backpack-secondary
 			linked-storage-mob-catcher:canonical-capture-and-menu-release,captured-mob-shows-in-barrel-secondary,captured-mob-shows-in-chest-secondary,captured-mob-shows-in-shulker-secondary
 			linked-storage-settings:settings-edit-actions-reject-missing-screen,barrel-primary-backpack-settings,chest-primary-backpack-settings,shulker-primary-backpack-settings,backpack-primary-barrel-settings,backpack-primary-chest-settings,backpack-primary-shulker-settings,backpack-primary-boat-settings,backpack-primary-minecart-settings,backpack-primary-llama-settings
@@ -463,13 +470,13 @@ class SharedJvmContractTest {
 			""";
 
 	@Test
-	void registryMatchesCanonicalActionMetadata() {
+	void allReturnsCanonicalActionMetadataInRegistrationOrder() {
 		RegressionActionRegistry registry = new RegressionActionRegistry();
 		String actual = registry.all().values().stream().sorted(Comparator.comparing(metadata -> metadata.id()))
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
 
-		assertEquals(198, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(201, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(CANONICAL_ACTION_ORDER.strip(), String.join("\n", registry.all().keySet()));
 	}
@@ -522,19 +529,19 @@ class SharedJvmContractTest {
 	}
 
 	@Test
-	void catalogMapsStrictlyParsedSuiteTestsForTheOfficialRunner() {
+	void catalogJsonExposesIndexedSuitesAndActionMetadata() {
 		Map<String, RegressionSuite> suites = RegressionCoordinator.loadSuites();
 		JsonObject catalog = JsonParser.parseString(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites)).getAsJsonObject();
 		Map<String, List<String>> expectedSuiteTests = suiteTests(CANONICAL_SUITE_TESTS);
 		JsonObject actions = catalog.getAsJsonObject("actions");
 
-		assertEquals(40, suites.size());
-		assertEquals(345, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(41, suites.size());
+		assertEquals(353, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(expectedSuiteTests.keySet().stream().toList(),
 				catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
 		assertEquals(expectedSuiteTests, suiteTests(catalog.getAsJsonObject("suiteTests")));
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), actions.keySet().stream().toList());
-		assertEquals(198, actions.size());
+		assertEquals(201, actions.size());
 		assertCatalogActionMetadata(actions);
 	}
 

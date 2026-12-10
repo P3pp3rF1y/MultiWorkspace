@@ -50,6 +50,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankCraftingAc
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUnlinkedMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUpgradeSlotAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertVanillaMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitBackpackBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitItemEntityAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitMenuAction;
@@ -170,6 +171,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.SpawnMovingStorageAc
 import net.p3pp3rf1y.devclientautomation.regression.actions.SpawnTankExperienceAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.StorageResourceCacheAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.TankFluidTransferAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.TransferLinkedBackpackFluidAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.TransferLinkedPumpFluidAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.TransferStorageResourceAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseControllerLinkToolAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseFixtureEntityAction;
@@ -296,6 +299,8 @@ public final class RegressionActionRegistry {
 		register(new ReplaceLinkedStorageRootAction());
 		register(new SetHeldBackpackUpgradeAction());
 		register(new TransferStorageResourceAction());
+		register(new TransferLinkedBackpackFluidAction());
+		register(new TransferLinkedPumpFluidAction());
 		register(new AssertStorageResourcesAction());
 		register(lazyTierAction("assert.storageTierUpgradeRecipe", Set.of(RegressionAction.CLIENT_CAPABILITY, SophisticatedStorage.MOD_ID),
 				"AssertStorageTierUpgradeRecipeAction", "form", Set.of("normal", "double")));
@@ -423,6 +428,7 @@ public final class RegressionActionRegistry {
 		register(new ClickVanillaMenuSlotAction());
 		register(new DragVanillaMenuSlotAction());
 		register(new AssertShulkerPreviewStateAction());
+		register(new AssertVanillaMenuSlotAction());
 		register(new OpenInventoryInteractionMenuAction());
 		register(new PressInventoryInteractionKeybindAction());
 		register(new AssertMenuAction());

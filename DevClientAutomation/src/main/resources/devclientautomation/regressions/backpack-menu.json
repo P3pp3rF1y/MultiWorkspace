@@ -5,6 +5,38 @@
   "isolation": "testCell",
   "tests": [
     {
+      "id": "vanilla-workstation-actions-execute-with-valid-fixture",
+      "tags": ["runtimeConformance", "action-conformance", "maintain4195"],
+      "timeoutTicks": 250,
+      "steps": [
+        {"id":"crafting-table","action":"fixture.block.set","args":{"block":"minecraft:crafting_table","offset":[2,0,-2]}}, {"id":"input","action":"player.setInventorySlot","args":{"slot":9,"item":"minecraft:cobblestone","count":1}}, {"id":"select-empty-hotbar","action":"player.selectHotbarSlot","args":{"slot":1}}, {"id":"open","action":"player.useTargetBlock"}, {"id":"await","action":"await.vanillaMenu","args":{"kind":"crafting","saveAs":"crafting"}}, {"id":"pickup-input","action":"menu.clickVanillaSlot","args":{"slot":10}}, {"id":"place-grid","action":"menu.clickVanillaSlot","args":{"slot":1}}, {"id":"both-sides-player","action":"assert.inventoryCount","args":{"target":"player","item":"minecraft:cobblestone","count":0,"client":true}}, {"id":"close","action":"menu.close"}, {"id":"closed","action":"await.menuClosed"}
+      ]
+    },
+    {
+      "id": "vanilla-workstation-actions-reject-invalid-context",
+      "tags": ["runtimeConformance", "action-conformance", "negative", "maintain4195"],
+      "timeoutTicks": 150,
+      "steps": [
+        {"id":"closed-click","action":"menu.clickVanillaSlot","args":{"slot":0},"expectFailure":"A real crafting or smithing screen is not active"}, {"id":"missing-workstation","action":"await.vanillaMenu","args":{"kind":"smithing","saveAs":"smithing","timeoutTicks":2},"expectFailure":"Vanilla menu did not synchronize to handle"}
+      ]
+    },
+    {
+      "id": "vanilla-workstation-actions-cleanup-closes-screen",
+      "tags": ["runtimeConformance", "action-conformance", "cleanup", "maintain4195"],
+      "timeoutTicks": 250,
+      "steps": [
+        {"id":"smithing-table","action":"fixture.block.set","args":{"block":"minecraft:smithing_table","offset":[2,0,-2]}}, {"id":"open","action":"player.useTargetBlock"}, {"id":"await","action":"await.vanillaMenu","args":{"kind":"smithing","saveAs":"smithing"}}
+      ]
+    },
+    {
+      "id": "vanilla-workstation-harness-cleanup-restores-baseline",
+      "tags": ["runtimeConformance", "action-conformance", "cleanup", "maintain4195"],
+      "timeoutTicks": 150,
+      "steps": [
+        {"id":"baseline","action":"assert.playerInventoryBaseline"}, {"id":"screen-closed","action":"await.menuClosed"}
+      ]
+    },
+    {
       "id": "held-backpack-tank-battery-swap-preserves-slot-layout",
       "tags": ["menu", "upgrade", "sync", "tank", "battery"],
       "timeoutTicks": 600,
