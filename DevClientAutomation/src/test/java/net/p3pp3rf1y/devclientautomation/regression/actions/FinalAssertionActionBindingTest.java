@@ -2,6 +2,8 @@ package net.p3pp3rf1y.devclientautomation.regression.actions;
 
 import net.p3pp3rf1y.devclientautomation.regression.RegressionActionRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Set;
 
@@ -16,7 +18,7 @@ class FinalAssertionActionBindingTest {
 	}
 
 	@Test
-	void canonicalAndNativeChestAssertions() {
+	void canonicalBackpackAndCapturedMobAssertions() {
 		assertEquals(new AssertCanonicalBackpackTemplateAction.Arguments("sophisticatedbackpacks:backpack", "canonical"),
 				bind("assert.canonicalBackpackTemplate", "{\"template\":\"sophisticatedbackpacks:backpack\"}"));
 		assertEquals(new AssertCanonicalBackpackTemplateAction.Arguments("sophisticatedbackpacks:backpack", "absent"),
@@ -26,16 +28,43 @@ class FinalAssertionActionBindingTest {
 		assertEquals(new AssertCanonicalCapturedMobsAction.Arguments(0, false), bind("assert.canonicalCapturedMobs", "{}"));
 		assertEquals(new AssertCanonicalCapturedMobsAction.Arguments(2, true), bind("assert.canonicalCapturedMobs", "{\"count\":2,\"render\":true}"));
 		assertThrows(IllegalArgumentException.class, () -> bind("assert.canonicalCapturedMobs", "{\"render\":1}"));
-		assertEquals(new AssertDoubleChestAction.Arguments(false), bind("assert.doubleChest", "{}"));
-		assertEquals(new AssertDoubleChestAction.Arguments(true), bind("assert.doubleChest", "{\"controller\":true}"));
-		assertThrows(IllegalArgumentException.class, () -> bind("assert.doubleChest", "{\"controller\":1}"));
-		assertThrows(IllegalArgumentException.class, () -> bind("assert.doubleChest", "{\"count\":1}"));
 		RegressionActionTestSupport.assertMetadata(registry.require("assert.canonicalBackpackTemplate"), "assert.canonicalBackpackTemplate",
 				Set.of("minecraft:client", "sophisticatedbackpacks"));
 		RegressionActionTestSupport.assertMetadata(registry.require("assert.canonicalCapturedMobs"), "assert.canonicalCapturedMobs",
 				Set.of("minecraft:client", "sophisticatedbackpacks"));
-		assertEquals("2", registry.require("assert.doubleChest").metadata().revision());
-		assertEquals(Set.of("minecraft:client", "sophisticatedstorage"), registry.require("assert.doubleChest").metadata().dependencies());
+	}
+
+	@Test
+	void bindAssertDoubleChestReadsControllerAndPackedState() {
+		String actionId = "assert.doubleChest";
+		String packedChest = """
+				{"packed":true,"firstWaterlogged":false,"otherWaterlogged":true,"noDrops":true,"upgrade":"sophisticatedstorage:stack_upgrade_tier_1"}
+				""";
+
+		Object defaults = bind(actionId, "{}");
+		Object controller = bind(actionId, "{\"controller\":true}");
+		Object packed = bind(actionId, packedChest);
+
+		assertEquals(new AssertDoubleChestAction.Arguments(false, null, null, null, false, null), defaults);
+		assertEquals(new AssertDoubleChestAction.Arguments(true, null, null, null, false, null), controller);
+		assertEquals(new AssertDoubleChestAction.Arguments(false, true, false, true, true, "sophisticatedstorage:stack_upgrade_tier_1"), packed);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"{\"controller\":1}", "{\"count\":1}", "{\"packed\":\"true\"}"})
+	void bindAssertDoubleChestRejectsMalformedArguments(String json) {
+		String actionId = "assert.doubleChest";
+
+		assertThrows(IllegalArgumentException.class, () -> bind(actionId, json));
+	}
+
+	@Test
+	void metadataDeclaresDoubleChestRevisionAndDependencies() {
+		String actionId = "assert.doubleChest";
+
+		RegressionActionMetadata metadata = registry.require(actionId).metadata();
+
+		assertEquals(new RegressionActionMetadata(actionId, "3", Set.of("minecraft:client", "sophisticatedstorage")), metadata);
 	}
 
 	@Test

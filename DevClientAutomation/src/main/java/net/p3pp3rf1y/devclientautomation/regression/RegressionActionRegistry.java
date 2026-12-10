@@ -35,6 +35,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStorageC
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStoragePresentationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingTankAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertNestedMovingStorageIdentityAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPackedDoubleChestDropAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlacedBackpackContentsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerHealthAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerInventoryBaselineAction;
@@ -48,6 +49,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankCraftingAc
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertTankMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUnlinkedMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUpgradeSlotAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertVanillaMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitBackpackBlockAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitItemEntityAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitMenuAction;
@@ -155,6 +157,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.SpawnFixturePigActio
 import net.p3pp3rf1y.devclientautomation.regression.actions.SpawnItemEntityAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SpawnMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.StorageResourceCacheAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.TransferLinkedBackpackFluidAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.TransferLinkedPumpFluidAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.TransferStorageResourceAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseControllerLinkToolAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseFixtureEntityAction;
@@ -163,6 +167,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.UseHeldItemAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseHeldItemOnTargetAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseTargetBlockAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.UseWaterBucketAtTargetAction;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -363,6 +368,8 @@ public final class RegressionActionRegistry {
 		register(new ReplaceLinkedStorageRootAction());
 		register(new SetHeldBackpackUpgradeAction());
 		register(new TransferStorageResourceAction());
+		register(new TransferLinkedBackpackFluidAction());
+		register(new TransferLinkedPumpFluidAction());
 		register(new AssertStorageResourcesAction());
 		register(lazyTierAction("assert.storageTierUpgradeRecipe", Set.of("minecraft:client", "sophisticatedstorage"), "AssertStorageTierUpgradeRecipeAction",
 				"form", Set.of("normal", "double")));
@@ -482,6 +489,7 @@ public final class RegressionActionRegistry {
 		register(new SelectHotbarSlotAction());
 		register(new UseHeldItemAction());
 		register(new UseTargetBlockAction());
+		register(new UseWaterBucketAtTargetAction());
 		register(new AwaitMenuAction());
 		register(new AwaitVanillaMenuAction());
 		register(new OpenInventoryInteractionMenuAction());
@@ -499,6 +507,7 @@ public final class RegressionActionRegistry {
 		register(new ReloadChunkBlockEntitiesAction());
 		register(new AwaitPlayerCraftingResultAction());
 		register(new AssertDoubleChestAction());
+		register(new AssertPackedDoubleChestDropAction());
 		register(new CreateLockToolAction());
 		register(new OpenPlayerInventoryAction());
 		register(new SetPlayerGameModeAction());
@@ -506,6 +515,7 @@ public final class RegressionActionRegistry {
 		register(new ClickVanillaMenuSlotAction());
 		register(new DragVanillaMenuSlotAction());
 		register(new AssertShulkerPreviewStateAction());
+		register(new AssertVanillaMenuSlotAction());
 		register(new ClickStorageMenuSlotAction());
 		register(new ClickUpgradeSlotAction());
 		register(new OpenUpgradeTabAction());

@@ -39,39 +39,60 @@ public final class AssertUpgradeSlotAction extends TypedRegressionAction<AssertU
 			@Nullable
 			private CompletableFuture<Void> serverStack;
 			private ItemStack observedServerStack = ItemStack.EMPTY;
+			private ItemStack lastServerStack = ItemStack.EMPTY;
+			private int observedServerTick;
 			private int ticks;
-			private int stableSince = -1;
+			private int lastMatchingServerTick = -1;
+			private int stableServerTicks;
 
 			@Override
 			public RegressionActionProgress tick() {
 				ticks++;
+				ItemStack client = stack(context.minecraft().player.containerMenu);
+				if (!matches(client)) {
+					lastMatchingServerTick = -1;
+					stableServerTicks = 0;
+				}
 				if (serverStack == null) {
-					serverStack = context.onServer(player -> observedServerStack = stack(player.containerMenu).copy());
-					return RegressionActionProgress.WAITING;
+					requestServerStack();
 				}
 				RegressionActionProgress progress = await(serverStack);
-				if (progress != RegressionActionProgress.PASSED) {
+				if (progress == RegressionActionProgress.FAILED) {
 					return progress;
 				}
-				ItemStack server = observedServerStack;
-				ItemStack client = stack(context.minecraft().player.containerMenu);
-				observe(Map.of("upgrade", arguments.upgrade(), "slot", arguments.slot(), "item", arguments.item(), "count", arguments.count()),
-						Map.of("server", server.toString(), "client", client.toString(), "elapsedTicks", ticks));
-				if (matches(server) && matches(client)) {
-					if (stableSince < 0) {
-						stableSince = ticks;
-					}
-					if (ticks - stableSince >= arguments.stableTicks()) {
+				if (progress == RegressionActionProgress.PASSED) {
+					lastServerStack = observedServerStack;
+					recordSample(lastServerStack, client);
+					if (lastMatchingServerTick >= 0 && stableServerTicks >= arguments.stableTicks()) {
 						return RegressionActionProgress.PASSED;
 					}
-				} else {
-					stableSince = -1;
+					if (ticks < arguments.timeoutTicks()) {
+						requestServerStack();
+					}
 				}
-				serverStack = null;
 				return ticks >= arguments.timeoutTicks()
-						? failAssertion("Upgrade slot did not synchronize expected " + arguments.count() + " " + arguments.item() + "; server=" + server
-								+ ", client=" + client)
+						? failAssertion("Upgrade slot did not synchronize expected " + arguments.count() + " " + arguments.item() + "; server="
+								+ lastServerStack + ", client=" + client)
 						: RegressionActionProgress.WAITING;
+			}
+
+			private void requestServerStack() {
+				serverStack = context.onServer(player -> {
+					observedServerStack = stack(player.containerMenu).copy();
+					observedServerTick = player.tickCount;
+				});
+			}
+
+			private void recordSample(ItemStack server, ItemStack client) {
+				if (!matches(server) || !matches(client)) {
+					lastMatchingServerTick = -1;
+					stableServerTicks = 0;
+				} else if (lastMatchingServerTick < 0 || observedServerTick != lastMatchingServerTick) {
+					stableServerTicks = lastMatchingServerTick >= 0 && observedServerTick - lastMatchingServerTick == 1 ? stableServerTicks + 1 : 0;
+					lastMatchingServerTick = observedServerTick;
+				}
+				observe(Map.of("upgrade", arguments.upgrade(), "slot", arguments.slot(), "item", arguments.item(), "count", arguments.count()),
+						Map.of("server", server.toString(), "client", client.toString(), "elapsedTicks", ticks, "stableServerTicks", stableServerTicks));
 			}
 
 			private ItemStack stack(AbstractContainerMenu container) {
