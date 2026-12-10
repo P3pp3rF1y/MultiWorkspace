@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 /** Minecraft-local coordinates and modifiers; never an operating-system input device. */
 public final class VirtualInputState {
 	private static final ThreadLocal<Integer> MODIFIERS = new ThreadLocal<>();
+	private static final ThreadLocal<Boolean> VIRTUAL_MOUSE_PRESS = new ThreadLocal<>();
 	private static int heldMouseButton = -1;
 
 	private VirtualInputState() {
@@ -29,6 +30,23 @@ public final class VirtualInputState {
 
 	public static boolean active() {
 		return MODIFIERS.get() != null;
+	}
+
+	public static boolean virtualMousePress() {
+		return Boolean.TRUE.equals(VIRTUAL_MOUSE_PRESS.get());
+	}
+
+	public static void withVirtualMousePress(Runnable operation) {
+		if (virtualMousePress()) {
+			operation.run();
+			return;
+		}
+		VIRTUAL_MOUSE_PRESS.set(true);
+		try {
+			operation.run();
+		} finally {
+			VIRTUAL_MOUSE_PRESS.remove();
+		}
 	}
 
 	public static <T> T withModifiers(int modifiers, Supplier<T> operation) {
