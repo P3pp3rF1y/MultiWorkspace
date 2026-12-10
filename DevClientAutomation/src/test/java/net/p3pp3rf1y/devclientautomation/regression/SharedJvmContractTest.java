@@ -40,6 +40,8 @@ class SharedJvmContractTest {
 			assert.inventoryInteractionCount|3|minecraft:client
 			assert.inventoryInteractionLayout|1|minecraft:client,sophisticatedinventoryinteractions
 			assert.linkedBackpackHost|1|minecraft:client,sophisticatedbackpacks
+			assert.linkedBackpackTierUpgradeDelivery|1|minecraft:client,sophisticatedbackpacks
+			assert.linkedBackpackTierUpgradeResult|1|minecraft:client,sophisticatedbackpacks
 			assert.linkedItemContents|1|minecraft:client,sophisticatedcore
 			assert.linkedJukeboxPlayback|1|minecraft:client,sophisticatedstorageinmotion
 			assert.linkedMenuDelta|1|minecraft:client
@@ -74,7 +76,7 @@ class SharedJvmContractTest {
 			assert.tank|2|minecraft:client,sophisticatedstorage
 			assert.tankCrafting|1|minecraft:client,sophisticatedstorageinmotion
 			assert.tankMenu|1|minecraft:client,sophisticatedstorage
-			assert.upgradeSlot|1|minecraft:client,sophisticatedcore
+			assert.upgradeSlot|2|minecraft:client,sophisticatedcore
 			assert.vanillaMenuSlot|1|minecraft:client
 			await.backpackBlock|1|minecraft:client,sophisticatedbackpacks
 			await.itemEntity|1|minecraft:client
@@ -82,7 +84,7 @@ class SharedJvmContractTest {
 			await.menuClosed|1|minecraft:client
 			await.playerCraftingResult|1|minecraft:client
 			await.storageBlock|1|minecraft:client,sophisticatedstorage
-			await.vanillaMenu|2|minecraft:client
+			await.vanillaMenu|3|minecraft:client
 			backpack.breakAndAssertDrop|1|minecraft:client,sophisticatedbackpacks
 			backpack.configureDeposit|1|minecraft:client,sophisticatedbackpacks
 			backpack.configureFilter|1|minecraft:client,sophisticatedbackpacks
@@ -194,7 +196,7 @@ class SharedJvmContractTest {
 			player.keepInventoryDeathRespawn|3|minecraft:client
 			player.lethalDamage|1|minecraft:client
 			player.openInventory|1|minecraft:client
-			player.placeHeldBlock|1|minecraft:client
+			player.placeHeldBlock|2|minecraft:client
 			player.placeMovingStorage|1|minecraft:client,sophisticatedstorageinmotion
 			player.reset|1|minecraft:client
 			player.selectHotbarSlot|1|minecraft:client
@@ -390,6 +392,8 @@ class SharedJvmContractTest {
 			assert.menu
 			assert.menuUpgradeLayout
 			assert.linkedBackpackHost
+			assert.linkedBackpackTierUpgradeResult
+			assert.linkedBackpackTierUpgradeDelivery
 			assert.linkedItemContents
 			assert.canonicalBackpackTemplate
 			player.sendCommand
@@ -422,16 +426,18 @@ class SharedJvmContractTest {
 			await.menuClosed
 			recipeviewer.transferRecipe
 			""";
-	private static final Set<String> REVISION_TWO = Set.of("assert.tank", "assert.inventoryCount", "await.vanillaMenu", "input.inventoryInteractionKeybind",
+	private static final Set<String> REVISION_TWO = Set.of("assert.tank", "assert.inventoryCount", "assert.upgradeSlot", "input.inventoryInteractionKeybind",
 			"assert.menu", "assert.settingsSelection", "assert.movingStorageTierUpgradeRecipe", "assert.storageTierUpgradeRecipe", "await.menu",
 			"backpack.placeHeld", "backpack.useOnStorage", "fixture.chunk.reloadBlockEntities", "player.setInventorySlot", "player.breakTargetBlock",
 			"storage.setBlockSlot", "assert.movingForgedRejected", "assert.controllerSharedGroup", "player.useHeldItemOnTarget",
-			"fixture.backpack.setHeldJukeboxDisc", "fixture.backpack.setUpgrade", "assert.heldBackpackJukeboxPlayback", "capability.tankFluid");
+			"fixture.backpack.setHeldJukeboxDisc", "fixture.backpack.setUpgrade", "assert.heldBackpackJukeboxPlayback", "capability.tankFluid",
+			"player.placeHeldBlock");
 	private static final String CANONICAL_SUITE_TESTS = """
-			backpack-menu:held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta
+			backpack-menu:vanilla-workstation-actions-execute-with-valid-fixture,vanilla-workstation-actions-reject-invalid-context,vanilla-workstation-actions-cleanup-closes-screen,vanilla-workstation-harness-cleanup-restores-baseline,held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta
 			backpack-jukebox-death:held-backpack-jukebox-keep-inventory-death-stops-and-replays,advanced-held-backpack-jukebox-death-replays-immediately,advanced-jukebox-death-replays-after-expiry
 			reliquary-resurrection:generic-kill-without-rescue-item-completes-death,generic-kill-preserves-angelheart-vial,generic-kill-preserves-phoenix-down,generic-kill-preserves-both-rescue-items,ordinary-fire-rescues-with-angelheart-vial,ordinary-wither-rescues-with-phoenix-down,ordinary-generic-rescues-with-angelheart-vial,ordinary-generic-prefers-angelheart-vial-before-phoenix-down,lethal-damage-rejects-creative-immunity,player-health-observes-server-and-client-state,player-health-reports-server-below-minimum
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot
 			backpack-filters:basic-filter-input-allow-diamond-block-redstone,advanced-filter-input-allow-diamond-block-redstone,basic-filter-output-block-redstone-allow-diamond,advanced-filter-output-block-redstone-allow-diamond
 			backpack-restock:basic-restock-allow-diamond,advanced-restock-allow-diamond,basic-restock-block-redstone,advanced-restock-block-redstone,basic-restock-empty-barrel,advanced-restock-empty-barrel
@@ -451,7 +457,7 @@ class SharedJvmContractTest {
 			storage-packed-chest-waterlogging:fill-and-drain-first-packed-half,fill-and-drain-other-packed-half
 			vanilla-double-chest-upgrade:upgrade-main-controller-at-main,upgrade-main-controller-at-secondary,upgrade-secondary-controller-at-main,upgrade-secondary-controller-at-secondary,tier-upgrade-main-keeps-controller-deposits,tier-upgrade-secondary-keeps-controller-deposits
 			moving-linked-storage:boat-link-through-entity-interaction,minecart-link-through-entity-interaction,primary-tier-migrates-once-secondary-rejected,recoverable-boat-destruction-reopens-same-group,recoverable-minecart-destruction-reopens-same-group,horse-attach-and-drop-preserves-linked-carrier,nonrecoverable-secondary-detaches-without-erasing-group,removed-primary-pauses-authority-but-secondary-remains-usable,carried-primary-pauses-authority-but-secondary-remains-usable,forged-endpoint-and-tooltip-request-denied,limited-barrel-moving-links-with-compatible-profile,only-active-primary-runs-canonical-pickup-upgrade,packed-primary-pauses-pickup-secondary-menu-stays-usable,recovered-moving-carrier-places-original-linked-block,create-cart-mount-opens-original-linked-group,limited-barrel-mount-opens-linked-group,secondary-minecart-sees-boat-canonical-contents,serialized-moving-entity-reloads-same-canonical-group,moving-endpoints-share-upgrade-settings-and-display,removed-endpoint-invalidates-open-menu,moving-primary-open-menu-receives-live-slot-delta,moving-secondary-open-menu-receives-primary-slot-delta,mounted-open-menu-receives-live-slot-delta,linked-moving-jukebox-gui-play-stop-syncs-upgrade-slot,linked-carrier-copy-preserves-identity-and-limited-profile
-			tier-upgrade-recipes:storage-tier-upgrade-recipe-linkage-matrix,moving-storage-tier-upgrade-recipe-linkage-matrix
+			tier-upgrade-recipes:storage-tier-upgrade-recipe-linkage-matrix,moving-storage-tier-upgrade-recipe-linkage-matrix,linked-backpack-tier-upgrade-quick-move-delivery
 			controller-link:breaking-first-barrel-preserves-storage-link,two-links-survive-shared-group-split,two-separate-groups-remain-linked
 			controller-deposit:deposit-actions-conformance,deposit-after-chest-chunk-lifecycle,deposit-after-placed-backpack-chunk-lifecycle
 			controller-manual-deposit:contents-item-filter-manual-deposit-conformance,contents-mod-filter-double-click-preserves-items,direct-barrel-tier-upgrade-keeps-controller-deposits,direct-nearly-full-barrel-tier-upgrade-uses-new-capacity,direct-locked-barrel-tier-upgrade-keeps-controller-deposits,direct-full-locked-limited-barrel-tier-upgrade-uses-new-capacity,direct-tool-linked-barrel-tier-upgrade-keeps-controller-deposits
@@ -471,13 +477,14 @@ class SharedJvmContractTest {
 			""";
 
 	@Test
-	void registryMatchesCanonicalActionMetadata() {
+	void allReturnsCanonicalActionMetadataInRegistrationOrder() {
 		Map<String, RegressionActionMetadata> actions = new RegressionActionRegistry().all();
-		assertEquals(199, actions.size());
+
+		assertEquals(201, actions.size());
 		String actual = actions.values().stream().sorted(Comparator.comparing(RegressionActionMetadata::id))
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
-		assertEquals(199, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(201, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(REVISION_TWO, actions.values().stream().filter(metadata -> metadata.revision().equals("2")).map(RegressionActionMetadata::id)
 				.collect(java.util.stream.Collectors.toSet()));
@@ -549,13 +556,14 @@ class SharedJvmContractTest {
 	}
 
 	@Test
-	void catalogMapsStrictlyParsedSuiteTestsForTheOfficialRunner() {
+	void catalogJsonExposesIndexedSuitesAndActionMetadata() {
 		Map<String, RegressionSuite> suites = RegressionCoordinator.loadSuites();
 		JsonObject catalog = json(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites));
-		assertEquals(40, suites.size());
-		assertEquals(352, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+
+		assertEquals(41, suites.size());
+		assertEquals(360, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
-		assertEquals(199, catalog.getAsJsonObject("actions").size());
+		assertEquals(201, catalog.getAsJsonObject("actions").size());
 		assertEquals(CANONICAL_SUITE_TESTS.strip().lines().toList(), suites.values().stream()
 				.map(suite -> suite.suiteId() + ":" + String.join(",", suite.tests().stream().map(RegressionTest::id).toList())).toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), catalog.getAsJsonObject("actions").keySet().stream().toList());

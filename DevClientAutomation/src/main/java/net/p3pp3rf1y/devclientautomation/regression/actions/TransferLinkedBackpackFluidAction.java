@@ -55,7 +55,8 @@ public final class TransferLinkedBackpackFluidAction extends TypedRegressionActi
 						if (itemHandler.getContainer() != stack) {
 							throw RegressionActionFailure.assertion("Item fluid handler did not retain the physical endpoint stack");
 						}
-						IFluidHandler canonical = BackpackLinkedStorageResolver.resolveOrCreate(player.serverLevel(), stack).getFluidHandler()
+						IFluidHandler canonical = BackpackLinkedStorageResolver.resolveCanonicalHost(player.serverLevel(), stack)
+								.flatMap(wrapper -> wrapper.getFluidHandler())
 								.orElseThrow(() -> RegressionActionFailure.infrastructure("Linked group has no canonical fluid handler"));
 						int transferred = arguments.operation().equals("fill")
 								? itemHandler.fill(new FluidStack(Fluids.WATER, arguments.amount()), IFluidHandler.FluidAction.EXECUTE)

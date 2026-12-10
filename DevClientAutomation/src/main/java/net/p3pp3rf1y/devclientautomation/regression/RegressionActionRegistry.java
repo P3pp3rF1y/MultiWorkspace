@@ -19,6 +19,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryCount
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryInteractionCountAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryInteractionLayoutAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedBackpackHostAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedBackpackTierUpgradeDeliveryAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedBackpackTierUpgradeResultAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedItemContentsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedJukeboxPlaybackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedMenuDeltaAction;
@@ -422,6 +424,8 @@ public final class RegressionActionRegistry {
 		register(new AssertCanonicalCapturedMobsAction());
 		register(new AssertControllerSharedGroupAction());
 		register(new AssertLinkedBackpackHostAction());
+		register(new AssertLinkedBackpackTierUpgradeResultAction());
+		register(new AssertLinkedBackpackTierUpgradeDeliveryAction());
 		register(new AssertLinkedItemContentsAction());
 		register(new AssertLinkedSettingsAction());
 		register(new AssertMenuUpgradeLayoutAction());
@@ -625,6 +629,8 @@ public final class RegressionActionRegistry {
 			assert.menu
 			assert.menuUpgradeLayout
 			assert.linkedBackpackHost
+			assert.linkedBackpackTierUpgradeResult
+			assert.linkedBackpackTierUpgradeDelivery
 			assert.linkedItemContents
 			assert.canonicalBackpackTemplate
 			player.sendCommand

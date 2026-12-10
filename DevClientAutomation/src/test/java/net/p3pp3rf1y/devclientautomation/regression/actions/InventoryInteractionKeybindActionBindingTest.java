@@ -1,6 +1,8 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
@@ -51,6 +53,26 @@ class InventoryInteractionKeybindActionBindingTest {
 				() -> RegressionActionTestSupport.bind(open, "{\"kind\":\"unknown\",\"fixture\":\"playerSort\",\"saveAs\":\"menu\"}"));
 		assertThrows(IllegalArgumentException.class,
 				() -> RegressionActionTestSupport.bind(await, "{\"ref\":\"opened\",\"saveAs\":\"menu\",\"timeoutTicks\":0}"));
+	}
+
+	@Test
+	void bindAwaitVanillaMenuCapturesSmithingWithoutAnExistingHandle() {
+		AwaitVanillaMenuAction action = new AwaitVanillaMenuAction();
+
+		BoundRegressionAction<?> bound = RegressionActionTestSupport.bind(action, "{\"kind\":\"smithing\",\"saveAs\":\"menu\"}");
+		AwaitVanillaMenuAction.Arguments arguments = RegressionActionTestSupport.arguments(bound, AwaitVanillaMenuAction.Arguments.class);
+
+		assertEquals(VanillaMenuHandle.Kind.SMITHING, arguments.kind());
+		assertTrue(bound.values().consumes().isEmpty());
+		assertEquals(List.of(new RegressionValueContract.Value("menu", RegressionValueTypes.VANILLA_MENU)), bound.values().produces());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"{\"ref\":\"opened\",\"kind\":\"smithing\",\"saveAs\":\"menu\"}", "{\"saveAs\":\"menu\"}"})
+	void bindAwaitVanillaMenuRejectsAnAmbiguousOrMissingSelector(String json) {
+		AwaitVanillaMenuAction action = new AwaitVanillaMenuAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, json));
 	}
 
 	@Test

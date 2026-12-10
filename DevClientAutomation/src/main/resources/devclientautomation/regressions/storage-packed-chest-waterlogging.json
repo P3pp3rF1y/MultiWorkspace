@@ -6,8 +6,8 @@
   "fixtures": {
     "packed-double-chest": [
       {"id": "chests", "action": "player.sendCommand", "args": {"command": "item replace entity @s weapon.mainhand with sophisticatedstorage:diamond_chest{woodType:\"acacia\"} 2"}},
-      {"id": "place-first", "action": "player.placeHeldBlock"},
-      {"id": "place-other", "action": "player.placeHeldBlock", "args": {"offset": [0,0,1]}},
+      {"id": "place-first", "action": "player.placeHeldBlock", "args": {"awaitServer": true}},
+      {"id": "place-other", "action": "player.placeHeldBlock", "args": {"offset": [0,0,1], "awaitServer": true}},
       {"id": "joined", "action": "assert.doubleChest", "args": {"packed": false}},
       {"id": "stock", "action": "storage.setBlockSlot", "args": {"item": "minecraft:diamond", "count": 7}},
       {"id": "upgrade", "action": "fixture.storage.setUpgrade", "args": {"item": "sophisticatedstorage:stack_upgrade_tier_1"}},
@@ -22,7 +22,7 @@
       {"id": "packed-drop", "action": "assert.packedDoubleChestDrop", "args": {"item": "minecraft:diamond", "count": 7, "upgrade": "sophisticatedstorage:stack_upgrade_tier_1"}},
       {"id": "clear-axe", "action": "player.clearMainHand"},
       {"id": "bring-drop-within-pickup-range", "action": "player.sendCommand", "args": {"command": "tp @e[type=minecraft:item,distance=..4,sort=nearest,limit=1] @s"}},
-      {"id": "replace", "action": "player.placeHeldBlock"},
+      {"id": "replace", "action": "player.placeHeldBlock", "args": {"awaitServer": true}},
       {"id": "restored-pair", "action": "assert.doubleChest", "args": {"packed": false, "upgrade": "sophisticatedstorage:stack_upgrade_tier_1", "noDrops": true}},
       {"id": "restored-inventory", "action": "assert.inventoryCount", "args": {"target": "storage", "offset": [2,0,-2], "item": "minecraft:diamond", "count": 7}}
     ]

@@ -1,33 +1,98 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.p3pp3rf1y.devclientautomation.regression.RegressionActionRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Set;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ActionFoundationContractTest {
-	@Test
-	void blockPlacementBindsRelativeTargetsAndRejectsMalformedCoordinates() {
+	@ParameterizedTest
+	@MethodSource("placementArguments")
+	void bindPlaceHeldBlockReadsOffsetSneakingAndServerConfirmation(PlacementParams params) {
 		PlaceHeldBlockAction action = new PlaceHeldBlockAction();
-		assertEquals(0, RegressionActionTestSupport.arguments(RegressionActionTestSupport.bind(action, "{}"), PlaceHeldBlockAction.Arguments.class).z());
-		assertEquals(-1, RegressionActionTestSupport
-				.arguments(RegressionActionTestSupport.bind(action, "{\"offset\":[0,0,-1]}"), PlaceHeldBlockAction.Arguments.class).z());
-		assertEquals(true, RegressionActionTestSupport
-				.arguments(RegressionActionTestSupport.bind(action, "{\"sneaking\":true}"), PlaceHeldBlockAction.Arguments.class).sneaking());
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"sneaking\":1}"));
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"offset\":[0,0]}"));
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"offset\":[0,0,0.5]}"));
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"offset\":[0,0,\"-1\"]}"));
-		RegressionActionTestSupport.bind(new AssertDoubleChestAction(), "{}");
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(new AssertDoubleChestAction(), "{\"forceJoin\":true}"));
+
+		BoundRegressionAction<?> bound = RegressionActionTestSupport.bind(action, params.json());
+		PlaceHeldBlockAction.Arguments arguments = RegressionActionTestSupport.arguments(bound, PlaceHeldBlockAction.Arguments.class);
+
+		assertEquals(params.expected(), arguments);
+	}
+
+	private static Stream<PlacementParams> placementArguments() {
+		return Stream.of(new PlacementParams("{}", new PlaceHeldBlockAction.Arguments(0, 0, 0, false, false)),
+				new PlacementParams("{\"offset\":[0,0,-1]}", new PlaceHeldBlockAction.Arguments(0, 0, -1, false, false)),
+				new PlacementParams("{\"offset\":[0,1,0],\"sneaking\":true}", new PlaceHeldBlockAction.Arguments(0, 1, 0, true, false)),
+				new PlacementParams("{\"offset\":[0,1,0],\"sneaking\":true,\"awaitServer\":true}", new PlaceHeldBlockAction.Arguments(0, 1, 0, true, true)),
+				new PlacementParams("{\"offset\":[0,0,-1],\"awaitServer\":true}", new PlaceHeldBlockAction.Arguments(0, 0, -1, false, true)),
+				new PlacementParams("{\"sneaking\":true}", new PlaceHeldBlockAction.Arguments(0, 0, 0, true, false)));
+	}
+
+	private record PlacementParams(String json, PlaceHeldBlockAction.Arguments expected) {
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"{\"sneaking\":\"true\"}", "{\"awaitServer\":\"true\"}", "{\"offset\":[0,0]}", "{\"offset\":[0,0,0.5]}",
+			"{\"offset\":[0,0,\"-1\"]}", "{\"sneaking\":1}", "{\"offset\":[0,true,-1]}", "{\"unexpected\":true}"})
+	void bindPlaceHeldBlockRejectsMalformedArguments(String json) {
+		PlaceHeldBlockAction action = new PlaceHeldBlockAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, json));
 	}
 
 	@Test
-	void heldUseAndBlockPlacementRejectArguments() {
+	void metadataDeclaresPlacementRevisionAndDependencies() {
+		PlaceHeldBlockAction action = new PlaceHeldBlockAction();
+
+		RegressionActionMetadata metadata = action.metadata();
+
+		assertEquals(new RegressionActionMetadata("player.placeHeldBlock", "2", Set.of("minecraft:client")), metadata);
+	}
+
+	@Test
+	void bindReloadTankRejectsServerConfirmation() {
+		ReloadTankAction action = new ReloadTankAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"awaitServer\":true}"));
+	}
+
+	@Test
+	void bindRegisteredReloadTankRejectsServerConfirmation() {
+		RegressionAction action = new RegressionActionRegistry().require("fixture.tank.reload");
+		JsonObject arguments = JsonParser.parseString("{\"awaitServer\":true}").getAsJsonObject();
+
+		assertThrows(IllegalArgumentException.class, () -> action.bind(arguments, "tank reload"));
+	}
+
+	@Test
+	void bindAssertDoubleChestAcceptsDefaultArguments() {
+		AssertDoubleChestAction action = new AssertDoubleChestAction();
+
+		assertDoesNotThrow(() -> RegressionActionTestSupport.bind(action, "{}"));
+	}
+
+	@Test
+	void bindAssertDoubleChestRejectsForceJoin() {
+		AssertDoubleChestAction action = new AssertDoubleChestAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"forceJoin\":true}"));
+	}
+
+	@Test
+	void bindUseHeldItemAcceptsOnlyEmptyArguments() {
 		assertNoArguments(new UseHeldItemAction(), "player.useHeldItem");
-		assertNoArguments(new PlaceHeldBlockAction(), "player.placeHeldBlock");
+	}
+
+	@Test
+	void bindCloseMenuAcceptsOnlyEmptyArguments() {
 		assertNoArguments(new CloseMenuAction(), "menu.close");
 	}
 
@@ -40,21 +105,6 @@ class ActionFoundationContractTest {
 				.arguments(RegressionActionTestSupport.bind(action, "{\"saveAs\": \"linker\"}"), LinkTargetStorageBlockAction.Arguments.class).saveAs());
 		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"saveAs\": 1}"));
 	}
-	@Test
-	void heldUseAndMenuCloseRejectArgumentsWhileBlockPlacementBindsOffset() {
-		assertNoArguments(new UseHeldItemAction(), "player.useHeldItem");
-		assertNoArguments(new CloseMenuAction(), "menu.close");
-		PlaceHeldBlockAction placement = new PlaceHeldBlockAction();
-		assertEquals(new PlaceHeldBlockAction.Arguments(0, 0, 0, false),
-				RegressionActionTestSupport.arguments(RegressionActionTestSupport.bind(placement, "{}"), PlaceHeldBlockAction.Arguments.class));
-		assertEquals(new PlaceHeldBlockAction.Arguments(0, 0, -1, false), RegressionActionTestSupport
-				.arguments(RegressionActionTestSupport.bind(placement, "{\"offset\":[0,0,-1]}"), PlaceHeldBlockAction.Arguments.class));
-		RegressionActionTestSupport.assertMetadata(placement, "player.placeHeldBlock", Set.of("minecraft:client"));
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(placement, "{\"offset\":[0,0]}"));
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(placement, "{\"offset\":[0,true,-1]}"));
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(placement, "{\"unexpected\":true}"));
-	}
-
 	@Test
 	void mainHandItemBindsDefaultCountAndRejectsWrongTypes() {
 		CreateMainHandItemAction action = new CreateMainHandItemAction();

@@ -16,7 +16,6 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.pump.PumpUpgradeWrapper;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** Exercises the installed production pump against a physical held item in a live Forge server. */
 public final class TransferLinkedPumpFluidAction extends TypedRegressionAction<TransferLinkedPumpFluidAction.Arguments> {
 	public record Arguments(int hostSlot, String direction, String held) {
 	}
@@ -69,11 +68,12 @@ public final class TransferLinkedPumpFluidAction extends TypedRegressionAction<T
 						if (otherGroup && handFluid.getContainer() != hand) {
 							throw RegressionActionFailure.assertion("Held linked item capability does not retain the physical endpoint");
 						}
-						var hostWrapper = BackpackLinkedStorageResolver.resolveOrCreate(player.serverLevel(), host);
+						var hostWrapper = BackpackLinkedStorageResolver.resolveCanonicalHost(player.serverLevel(), host)
+								.orElseThrow(() -> RegressionActionFailure.infrastructure("Host has no canonical backpack wrapper"));
 						IFluidHandler hostFluid = hostWrapper.getFluidHandler()
 								.orElseThrow(() -> RegressionActionFailure.infrastructure("Host has no canonical fluid handler"));
 						IFluidHandler sourceOrDestination = otherGroup
-								? BackpackLinkedStorageResolver.resolveOrCreate(player.serverLevel(), hand).getFluidHandler()
+								? BackpackLinkedStorageResolver.resolveCanonicalHost(player.serverLevel(), hand).flatMap(wrapper -> wrapper.getFluidHandler())
 										.orElseThrow(() -> RegressionActionFailure.infrastructure("Other group has no canonical fluid handler"))
 								: handFluid;
 						boolean input = arguments.direction().equals("input");
@@ -98,8 +98,10 @@ public final class TransferLinkedPumpFluidAction extends TypedRegressionAction<T
 						pump.tick(player, player.serverLevel(), player.blockPosition());
 						ItemStack afterHand = player.getMainHandItem();
 						int afterHeld = otherGroup
-								? BackpackLinkedStorageResolver.resolveOrCreate(player.serverLevel(), afterHand).getFluidHandler().orElseThrow()
-										.getFluidInTank(0).getAmount()
+								? BackpackLinkedStorageResolver.resolveCanonicalHost(player.serverLevel(), afterHand)
+										.flatMap(wrapper -> wrapper.getFluidHandler())
+										.orElseThrow(() -> RegressionActionFailure.assertion("Other group lost its canonical fluid handler")).getFluidInTank(0)
+										.getAmount()
 								: afterHand.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM)
 										.orElseThrow(() -> RegressionActionFailure.assertion("Transferred bucket lost its Forge item fluid capability"))
 										.getFluidInTank(0).getAmount();

@@ -24,6 +24,7 @@ public final class ReloadTankAction extends TypedRegressionAction<PlaceHeldBlock
 	}
 	@Override
 	protected PlaceHeldBlockAction.Arguments parseArguments(JsonObject args, String description) {
+		requireOnly(args, Set.of("offset", "sneaking"), description);
 		return new PlaceHeldBlockAction().parseArguments(args, description);
 	}
 	@Override
