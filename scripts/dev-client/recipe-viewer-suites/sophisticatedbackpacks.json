@@ -1437,6 +1437,19 @@
       }
     },
     {
+      "name": "red wool shows only the same-color and mixed Sleeping Upgrade recipes",
+      "type": "use",
+      "viewers": ["rei"],
+      "item": "minecraft:red_wool",
+      "expect": {
+        "categoryPattern": "^minecraft:plugins/crafting$",
+        "outputs": [
+          { "item": "sophisticatedbackpacks:sleeping_upgrade" }
+        ],
+        "expectedMatches": 2
+      }
+    },
+    {
       "name": "JEI transfers crafting table recipe into backpack crafting upgrade",
       "type": "transfer",
       "viewers": ["jei"],

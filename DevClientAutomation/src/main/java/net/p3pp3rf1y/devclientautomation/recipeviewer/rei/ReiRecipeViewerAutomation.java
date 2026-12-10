@@ -11,7 +11,9 @@ import me.shedaniel.rei.api.client.view.ViewSearchBuilder;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
+import me.shedaniel.rei.api.common.plugins.PluginManager;
 import me.shedaniel.rei.api.common.util.EntryStacks;
+import me.shedaniel.rei.impl.display.DisplaySpec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,7 +23,6 @@ import net.p3pp3rf1y.devclientautomation.recipeviewer.*;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -41,6 +42,7 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 		response.addProperty("searchText", searchTextField == null ? null : searchTextField.getText());
 		response.addProperty("indexStackCount", EntryRegistry.getInstance().size());
 		response.addProperty("recipeCount", -1);
+		response.addProperty("reloading", PluginManager.areAnyReloading());
 		response.addProperty("recipeScreenOpen", isRecipeScreenOpen(screen));
 		response.addProperty("screenClass", screen == null ? null : screen.getClass().getName());
 		return response.toString();
@@ -133,7 +135,8 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 	}
 
 	private static List<Display> openedDisplays(EntryStack<?> stack, boolean usages, boolean allowItemFallback) {
-		ViewSearchBuilder builder = ViewSearchBuilder.builder().addAllCategories();
+		// Read individual displays before REI applies its UI-only merging rules.
+		ViewSearchBuilder builder = ViewSearchBuilder.builder().addAllCategories().mergingDisplays(false);
 		if (usages) {
 			builder.addUsagesFor(stack);
 		} else {
@@ -150,7 +153,7 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 			List<Display> displays = displaysFromScreen(screen);
 			return displays.stream().filter(display -> containsStack(usages ? display.getInputEntries() : display.getOutputEntries(), stack, allowItemFallback))
 					.collect(Collectors.collectingAndThen(
-							Collectors.toMap(ReiRecipeViewerAutomation::displayIdKey, display -> display, (first, ignored) -> first, LinkedHashMap::new),
+							Collectors.toMap(ReiRecipeViewerAutomation::displayKey, display -> display, (first, ignored) -> first, LinkedHashMap::new),
 							map -> List.copyOf(map.values())));
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			throw new IllegalStateException("Failed to read opened REI recipes", e);
@@ -168,11 +171,14 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 				throw new IllegalStateException("Unexpected REI recipe category value");
 			}
 			for (Object spec : specs) {
-				Object display = invoke(spec, "provideInternalDisplay");
-				if (!(display instanceof Display reiDisplay)) {
-					throw new IllegalStateException("Unexpected REI recipe display");
+				if (!(spec instanceof DisplaySpec displaySpec)) {
+					throw new IllegalStateException("Unexpected REI recipe display spec");
 				}
-				displays.add(reiDisplay);
+				Display display = displaySpec.provideInternalDisplay();
+				if (display == null) {
+					throw new IllegalStateException("Missing REI recipe display");
+				}
+				displays.add(display);
 			}
 		}
 		return displays;
@@ -194,24 +200,6 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 			}
 		}
 		throw new NoSuchFieldException(name);
-	}
-
-	private static Object invoke(Object target, String name) throws ReflectiveOperationException {
-		Method method = findMethod(target.getClass(), name);
-		method.setAccessible(true);
-		return method.invoke(target);
-	}
-
-	private static Method findMethod(Class<?> type, String name) throws NoSuchMethodException {
-		Class<?> current = type;
-		while (current != null) {
-			try {
-				return current.getDeclaredMethod(name);
-			} catch (NoSuchMethodException ignored) {
-				current = current.getSuperclass();
-			}
-		}
-		throw new NoSuchMethodException(name);
 	}
 
 	private static Optional<EntryStack<?>> findStack(JsonObject request) {
@@ -247,8 +235,10 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 		return itemStack.getHoverName().getString();
 	}
 
-	private static String displayIdKey(Display display) {
-		return display.getCategoryIdentifier().getIdentifier() + "|" + display.getDisplayLocation().map(Identifier::toString).orElse("");
+	private static List<String> displayKey(Display display) {
+		String category = display.getCategoryIdentifier().getIdentifier().toString();
+		return display.getDisplayLocation().map(location -> List.of(category, location.toString()))
+				.orElseGet(() -> List.of(category, ingredientsJson(display.getInputEntries()), ingredientsJson(display.getOutputEntries())));
 	}
 
 	private static boolean containsStack(List<EntryIngredient> ingredients, EntryStack<?> stack, boolean allowItemFallback) {

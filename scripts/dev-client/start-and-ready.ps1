@@ -37,7 +37,6 @@ function Initialize-DisposableRuntime {
         throw "DisposableRuntimeDirectory has no parent directory: $runtimeDirectory"
     }
     $null = New-Item -ItemType Directory -Path $runtimeDirectory -ErrorAction Stop
-    Set-Content -LiteralPath (Join-Path $runtimeDirectory 'options.txt') -Value 'onboardAccessibility:false' -Encoding utf8 -NoNewline
     [ordered]@{
         id = $runtimeId
         path = $runtimeDirectory
@@ -159,23 +158,70 @@ if (-not $capabilities.backgroundInput) {
     throw "Regression client was not launched with background-safe input enabled."
 }
 
+$onboardingContinued = $false
+$loadingWarningContinued = $false
 if ($LoadWorld -and -not $state.playerLoaded) {
     do {
         Start-Sleep -Seconds 1
         $state = Invoke-BridgeJson -Method Get -Path "/state"
+        if ($state.screenSimpleName -ceq "AccessibilityOnboardingScreen" -and -not $onboardingContinued) {
+            $screen = Invoke-BridgeJson -Method Get -Path "/screen"
+            if ($screen.screenClass -cne "net.minecraft.client.gui.screens.AccessibilityOnboardingScreen") {
+                throw "First-run onboarding screen changed during inspection (screenClass=$($screen.screenClass))."
+            }
+            # The vanilla Button builder creates a Plain button for Continue on this version.
+            $continueWidgets = @($screen.widgets | Where-Object { $_.type -ceq 'net.minecraft.client.gui.components.Button$Plain' -and $_.visible -is [bool] -and $_.visible -and $_.active -is [bool] -and $_.active })
+            if ($continueWidgets.Count -ne 1) {
+                $widgets = @($screen.widgets | Select-Object index, type, visible, active)
+                throw "Expected exactly one active Continue button on first-run onboarding screen (matched=$($continueWidgets.Count), widgets=$(ConvertTo-Json -InputObject $widgets -Compress))."
+            }
+            $index = $continueWidgets[0].index
+            if (($index -isnot [int] -and $index -isnot [long]) -or $index -lt 0 -or $index -gt [int]::MaxValue) {
+                throw "Invalid Continue button index on first-run onboarding screen: $index."
+            }
+            $click = Invoke-BridgeJson -Method Post -Path "/click-widget" -Body @{ index = $index }
+            if (-not $click.ok -or $click.index -ne $index) {
+                throw "Could not continue first-run onboarding through virtual widget input (index=$index, responseIndex=$($click.index), ok=$($click.ok))."
+            }
+            $onboardingContinued = $true
+            continue
+        }
         if ($state.screenSimpleName -eq "TitleScreen") {
             break
+        }
+        if ($Loader -eq 'neoforge' -and $state.screenSimpleName -ceq 'LoadingErrorScreen' -and
+            $capabilities.minecraftVersion -ceq '26.1.2' -and -not $loadingWarningContinued -and
+            $state.screenClass -ceq 'net.neoforged.neoforge.client.gui.LoadingErrorScreen') {
+            # Fatal errors use the same screen class but have no Proceed button.
+            $screen = Invoke-BridgeJson -Method Get -Path '/screen'
+            if ($screen.screenClass -ceq $state.screenClass) {
+                $continueWidgets = @($screen.widgets | Where-Object {
+                    $_.type -ceq 'net.neoforged.neoforge.client.gui.widget.ExtendedButton' -and
+                    $_.message -ceq 'Proceed to main menu' -and $_.visible -is [bool] -and $_.visible -and $_.active -is [bool] -and $_.active
+                })
+                if ($continueWidgets.Count -eq 1) {
+                    $index = $continueWidgets[0].index
+                    if (($index -isnot [int] -and $index -isnot [long]) -or $index -lt 0 -or $index -gt [int]::MaxValue) {
+                        throw "Invalid Continue button index on NeoForge loading warning: $index."
+                    }
+                    $click = Invoke-BridgeJson -Method Post -Path '/click-widget' -Body @{ index = $index }
+                    if (-not $click.ok -or $click.index -ne $index) { throw 'Failed to proceed past the NeoForge loading warning.' }
+                    $loadingWarningContinued = $true
+                }
+            }
         }
     } while ((Get-Date) -lt $deadline)
 
     if ($state.screenSimpleName -ne "TitleScreen") {
-        throw "Timed out waiting for title screen before loading world."
+        throw "Timed out waiting for title screen before loading world (screenSimpleName=$($state.screenSimpleName), onboardingContinued=$onboardingContinued)."
     }
 
     $worldLoad = Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $runtime.worldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 }
     if (-not $worldLoad.ok) { throw 'Dev-client world load request was rejected.' }
 }
 
+$viewerName = $null
+$reloading = $null
 do {
     Start-Sleep -Seconds 1
     $state = Invoke-BridgeJson -Method Get -Path "/state"
@@ -187,12 +233,16 @@ do {
         continue
     }
     $viewerState = Invoke-BridgeJson -Method Get -Path "/recipe-viewer/state"
-    if ($viewerState.ok -and (-not $LoadWorld -or ($state.playerLoaded -and $viewerState.indexStackCount -gt 0))) {
+    $viewerName = if ($viewerState.ok) { $viewerState.viewer }
+    $reloadStatus = $viewerState.PSObject.Properties['reloading']
+    $reloading = if ($null -ne $reloadStatus) { $reloadStatus.Value }
+    $viewerIdle = $viewerName -ne 'rei' -or ($reloading -is [bool] -and -not $reloading)
+    if ($viewerState.ok -and $viewerIdle -and (-not $LoadWorld -or ($state.playerLoaded -and $viewerState.indexStackCount -gt 0))) {
         $ready = $true
         break
     }
 } while ((Get-Date) -lt $deadline)
-if (-not $ready) { throw "Timed out waiting for dev-client world/player or recipe-viewer readiness (playerLoaded=$($state.playerLoaded), screenSimpleName=$($state.screenSimpleName))." }
+if (-not $ready) { throw "Timed out waiting for dev-client world/player or recipe-viewer readiness (playerLoaded=$($state.playerLoaded), screenSimpleName=$($state.screenSimpleName), viewer=$viewerName, reloading=$reloading)." }
 
 $bridgeUri = [uri]$ownership.baseUrl
 [pscustomobject]@{
@@ -203,6 +253,8 @@ $bridgeUri = [uri]$ownership.baseUrl
     baseUrl = $ownership.baseUrl
     capabilities = $capabilities
     state = Invoke-BridgeJson -Method Get -Path "/state"
+    onboardingContinued = $onboardingContinued
+    loadingWarningContinued = $loadingWarningContinued
     recipeViewer = if ($SkipRecipeViewerReady) { $null } else { $viewerState }
 }
 } catch {
