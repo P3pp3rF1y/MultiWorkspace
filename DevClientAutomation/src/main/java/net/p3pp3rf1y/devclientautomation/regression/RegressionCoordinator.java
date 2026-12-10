@@ -2,10 +2,13 @@ package net.p3pp3rf1y.devclientautomation.regression;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
+import net.p3pp3rf1y.devclientautomation.mixin.KeyMappingAccess;
 import net.p3pp3rf1y.devclientautomation.platform.neoforge.NeoForgeLoadedModLookup;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionResultModel.CleanupResult;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionResultModel.ConformanceResult;
@@ -138,6 +141,22 @@ public final class RegressionCoordinator {
 		return run.status();
 	}
 
+	// Defer the synthetic click until cleanup so a gameplay tick cannot consume it first.
+	synchronized boolean requestCancellationWithQueuedAttackProbe() {
+		if (run == null || run.finished() || run.cleanupFuture != null) {
+			throw new IllegalStateException("Queued attack cancellation probe requires an active regression run before cleanup");
+		}
+		run.queuedAttackProbeAtCancellation = true;
+		run.cancelRequested = true;
+		return true;
+	}
+
+	static void queueAttackForProbe(KeyMapping attack) {
+		KeyMappingAccess rawAttack = (KeyMappingAccess) attack;
+		rawAttack.devClientAutomation$setQueuedClicks(rawAttack.devClientAutomation$queuedClicks() + 1);
+		attack.setDown(true);
+	}
+
 	public Map<String, RegressionActionMetadata> actions() {
 		return ACTIONS.all();
 	}
@@ -258,6 +277,7 @@ public final class RegressionCoordinator {
 		@Nullable
 		private CompletableFuture<Void> cleanupFuture;
 		private boolean cancelRequested;
+		private boolean queuedAttackProbeAtCancellation;
 		@Nullable
 		private Outcome terminalOutcome;
 		private String primaryFailure = "";
@@ -320,6 +340,11 @@ public final class RegressionCoordinator {
 				return;
 			}
 			if (cancelRequested) {
+				if (queuedAttackProbeAtCancellation) {
+					queuedAttackProbeAtCancellation = false;
+					queueAttackForProbe(Minecraft.getInstance().options.keyAttack);
+					diagnostics.put("backgroundAttack.cancellationProbe", Map.of("armed", true));
+				}
 				category = "cancellation";
 				terminate(Outcome.CANCELLED, "Regression run was cancelled");
 				return;
@@ -430,6 +455,7 @@ public final class RegressionCoordinator {
 				fail(Outcome.ERROR, RegressionResultModel.Failure.message(category, "Action dependencies changed before execution: " + dependencies));
 				return;
 			}
+			clearBackgroundAttack("entry");
 			executionContext = new RegressionExecutionContext(runId + "/" + nextTest.id(), diagnostics);
 			executionContext.configurePlayerState(nextTest.playerState(), nextTest.checkpoint());
 			executionContext.putDiagnostic("expectedPreparationToken", preparationToken);
@@ -496,12 +522,15 @@ public final class RegressionCoordinator {
 			if (executionContext != null) {
 				executionContext.clearHeldBackpackJukeboxSoundObserver();
 				VirtualInput.releaseMouseButton();
-				executionContext.minecraft().options.keyAttack.setDown(false);
-				if (executionContext.minecraft().gameMode != null) {
-					executionContext.minecraft().gameMode.stopDestroyBlock();
+				if (!BackgroundInputPolicy.enabled()) {
+					executionContext.minecraft().options.keyAttack.setDown(false);
+					if (executionContext.minecraft().gameMode != null) {
+						executionContext.minecraft().gameMode.stopDestroyBlock();
+					}
 				}
 				executionContext.minecraft().options.keyShift.setDown(false);
 			}
+			clearBackgroundAttack("termination");
 			activeAction = null;
 			activeStep = null;
 			if (activeTest == null) {
@@ -518,6 +547,23 @@ public final class RegressionCoordinator {
 				}
 				executionContext.cleanupJournal(player);
 			});
+		}
+
+		private void clearBackgroundAttack(String phase) {
+			if (!BackgroundInputPolicy.enabled()) {
+				return;
+			}
+			Minecraft minecraft = Minecraft.getInstance();
+			KeyMapping attack = minecraft.options.keyAttack;
+			int clicks = 0;
+			while (attack.consumeClick()) {
+				clicks++;
+			}
+			diagnostics.put("backgroundAttack." + phase, Map.of("drainedClicks", clicks));
+			attack.setDown(false);
+			if (minecraft.gameMode != null && minecraft.level != null && minecraft.player != null) {
+				minecraft.gameMode.stopDestroyBlock();
+			}
 		}
 
 		private void pollCleanup() {
@@ -565,4 +611,5 @@ public final class RegressionCoordinator {
 			return name().toLowerCase(Locale.ROOT);
 		}
 	}
+
 }
