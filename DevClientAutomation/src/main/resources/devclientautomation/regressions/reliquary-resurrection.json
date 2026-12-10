@@ -55,7 +55,7 @@
       "tags": ["reliquary", "resurrection", "fire", "runtimeConformance"],
       "timeoutTicks": 200,
       "steps": [
-		{"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
         {"id": "vial", "action": "player.setInventorySlot", "args": {"slot": 9, "item": "reliquary:angelheart_vial", "count": 1, "clearMatching": true}},
         {"id": "damage", "action": "player.lethalDamage", "args": {"source": "fire"}},
         {"id": "health", "action": "assert.playerHealth"},
@@ -67,7 +67,7 @@
       "tags": ["reliquary", "resurrection", "wither", "runtimeConformance"],
       "timeoutTicks": 200,
       "steps": [
-		{"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
         {"id": "phoenix", "action": "player.setInventorySlot", "args": {"slot": 9, "item": "reliquary:phoenix_down", "count": 1, "clearMatching": true}},
         {"id": "damage", "action": "player.lethalDamage", "args": {"source": "wither"}},
         {"id": "health", "action": "assert.playerHealth"},
@@ -80,7 +80,7 @@
       "tags": ["reliquary", "resurrection", "generic", "runtimeConformance"],
       "timeoutTicks": 200,
       "steps": [
-		{"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
         {"id": "vial", "action": "player.setInventorySlot", "args": {"slot": 9, "item": "reliquary:angelheart_vial", "count": 1, "clearMatching": true}},
         {"id": "damage", "action": "player.lethalDamage", "args": {"source": "generic"}},
         {"id": "health", "action": "assert.playerHealth"},

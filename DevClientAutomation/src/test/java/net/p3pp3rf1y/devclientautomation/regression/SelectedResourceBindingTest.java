@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.devclientautomation.regression;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -27,20 +29,25 @@ class SelectedResourceBindingTest {
 
 	@Test
 	void selectedCatalogRetainsAllUnselectedIndexEntriesAndCases() throws IOException {
-		var index = JsonParser.parseString(resource("index.json")).getAsJsonArray();
+		JsonArray index = JsonParser.parseString(resource("index.json")).getAsJsonArray();
+
 		Set<String> entries = new LinkedHashSet<>();
 		index.forEach(entry -> entries.add(entry.getAsString()));
+		Set<String> unselectedEntries = entries.stream().filter(entry -> Arrays.stream(SELECTED).noneMatch(id -> entry.equals(id + ".json")))
+				.collect(Collectors.toSet());
+		int backpackCases = JsonParser.parseString(resource("backpack-menu.json")).getAsJsonObject().getAsJsonArray("tests").size();
+		int storageCases = JsonParser.parseString(resource("storage-menu.json")).getAsJsonObject().getAsJsonArray("tests").size();
+
 		assertEquals(index.size(), entries.size(), "Duplicate index entries");
 		Arrays.stream(SELECTED).forEach(id -> assertTrue(entries.contains(id + ".json"), id));
 		assertEquals(Set.of("backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
 				"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json", "controller-deposit.json",
 				"tier-upgrade-recipes.json", "vanilla-double-chest-upgrade.json", "linked-storage-sorting.json", "backpack-crafting.json",
-				"storage-break-drop-limit.json", "jei-recipe-transfer.json", "storage-compression.json", "storage-tanks-sable.json"),
-				entries.stream().filter(entry -> Arrays.stream(SELECTED).noneMatch(id -> entry.equals(id + ".json")))
-						.collect(java.util.stream.Collectors.toSet()));
-		assertEquals(39, entries.size());
-		assertEquals(20, JsonParser.parseString(resource("backpack-menu.json")).getAsJsonObject().getAsJsonArray("tests").size());
-		assertEquals(2, JsonParser.parseString(resource("storage-menu.json")).getAsJsonObject().getAsJsonArray("tests").size());
+				"storage-break-drop-limit.json", "jei-recipe-transfer.json", "storage-compression.json", "storage-tanks-sable.json",
+				"storage-packed-chest-waterlogging.json", "linked-pump-fluid-transfer.json"), unselectedEntries);
+		assertEquals(41, entries.size());
+		assertEquals(20, backpackCases);
+		assertEquals(2, storageCases);
 	}
 
 	@Test
