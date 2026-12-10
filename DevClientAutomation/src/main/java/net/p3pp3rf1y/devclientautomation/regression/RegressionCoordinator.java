@@ -9,6 +9,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.ModList;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
+import net.p3pp3rf1y.devclientautomation.mixin.KeyMappingAccess;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionResultModel.CleanupResult;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionResultModel.ConformanceResult;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionResultModel.ReportContext;
@@ -138,6 +139,12 @@ public final class RegressionCoordinator {
 	}
 
 	/** Loopback diagnostic only: injects one queued attack immediately before cancellation drains input. */
+	static void queueAttackForProbe(KeyMapping attack) {
+		KeyMappingAccess rawAttack = (KeyMappingAccess) attack;
+		rawAttack.devClientAutomation$setQueuedClicks(rawAttack.devClientAutomation$queuedClicks() + 1);
+		attack.setDown(true);
+	}
+
 	public synchronized boolean requestCancellationWithQueuedAttackProbe() {
 		if (run == null || run.finished() || run.cleanupFuture != null) {
 			throw new IllegalStateException("Queued attack cancellation probe requires an active regression run before cleanup");
@@ -333,8 +340,7 @@ public final class RegressionCoordinator {
 				if (queuedAttackProbeAtCancellation) {
 					queuedAttackProbeAtCancellation = false;
 					Minecraft minecraft = Minecraft.getInstance();
-					KeyMapping.click(minecraft.options.keyAttack.getKey());
-					minecraft.options.keyAttack.setDown(true);
+					queueAttackForProbe(minecraft.options.keyAttack);
 					diagnostics.put("backgroundAttack.cancellationProbe", Map.of("armed", true));
 				}
 				category = "cancellation";

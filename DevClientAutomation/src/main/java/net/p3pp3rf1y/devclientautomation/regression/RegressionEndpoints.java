@@ -3,6 +3,7 @@ package net.p3pp3rf1y.devclientautomation.regression;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.minecraft.client.KeyMapping;
@@ -11,12 +12,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
+import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
+import net.p3pp3rf1y.devclientautomation.input.VirtualInputState;
+import net.p3pp3rf1y.devclientautomation.mixin.KeyMappingAccess;
+import net.p3pp3rf1y.devclientautomation.mixin.MouseHandlerAccess;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -158,51 +161,83 @@ public final class RegressionEndpoints {
 				});
 				return GSON.toJson(cell);
 			}
-			return GSON.toJson(AutomationRuntime.runOnClient(() -> {
-				Minecraft minecraft = Minecraft.getInstance();
-				if (minecraft.player == null || minecraft.screen == null && (mode.equals("native") || mode.equals("armStart"))) {
-					throw new IllegalStateException("Probe requires a loaded player and open screen to prevent vanilla consuming the seeded click");
-				}
-				if (mode.equals("native")) {
-					try {
-						Method press = minecraft.mouseHandler.getClass().getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
-						press.setAccessible(true);
-						press.invoke(minecraft.mouseHandler, minecraft.getWindow().getWindow(), 0, 1, 0);
-						press.invoke(minecraft.mouseHandler, minecraft.getWindow().getWindow(), 0, 0, 0);
-					} catch (ReflectiveOperationException e) {
-						throw new IllegalStateException("Unable to invoke native mouse callback", e);
-					}
-				} else if (mode.equals("armStart")) {
-					KeyMapping.click(minecraft.options.keyAttack.getKey());
-					minecraft.options.keyAttack.setDown(true);
-					boolean armed = rawAttackDown(minecraft);
-					RegressionCoordinator.get().start("linked-storage-action-conformance", "empty-crafting-times-out-with-slot-diagnostics", "");
-					return Map.of("mode", mode, "armed", armed);
-				} else if (mode.equals("armCancel")) {
-					return Map.of("mode", mode, "armed", RegressionCoordinator.get().requestCancellationWithQueuedAttackProbe());
-				} else if (!mode.equals("inspect")) {
-					throw new IllegalArgumentException("Unknown background attack probe mode " + mode);
-				}
-				int clicks = 0;
-				if (mode.equals("inspect") || mode.equals("native")) {
-					while (minecraft.options.keyAttack.consumeClick()) {
-						clicks++;
-					}
-				}
-				return Map.of("mode", mode, "attackDown", rawAttackDown(minecraft), "queuedClicks", clicks, "screen",
-						minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
-			}));
+			return GSON.toJson(AutomationRuntime.runOnClient(() -> probeClientAttack(mode)));
 		});
 	}
 
-	private static boolean rawAttackDown(Minecraft minecraft) {
-		try {
-			Field down = KeyMapping.class.getDeclaredField("isDown");
-			down.setAccessible(true);
-			return down.getBoolean(minecraft.options.keyAttack);
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException("Unable to inspect raw attack key state", e);
+	private static Map<String, Object> probeClientAttack(String mode) {
+		Minecraft minecraft = Minecraft.getInstance();
+		KeyMapping attack = minecraft.options.keyAttack;
+		KeyMappingAccess rawAttack = (KeyMappingAccess) attack;
+		if (minecraft.player == null) {
+			throw new IllegalStateException("Probe requires a loaded player");
 		}
+		switch (mode) {
+			case "native" -> {
+				return probeMouseCallback(minecraft, attack, rawAttack);
+			}
+			case "armStart" -> {
+				if (minecraft.screen == null) {
+					throw new IllegalStateException("Queue the entry probe with a screen open so vanilla cannot consume it first");
+				}
+				int previousClicks = rawAttack.devClientAutomation$queuedClicks();
+				boolean previousDown = rawAttack.devClientAutomation$rawDown();
+				RegressionCoordinator.queueAttackForProbe(attack);
+				try {
+					RegressionCoordinator.get().start("linked-storage-action-conformance", "empty-crafting-times-out-with-slot-diagnostics", "");
+				} catch (RuntimeException e) {
+					attack.setDown(previousDown);
+					rawAttack.devClientAutomation$setQueuedClicks(previousClicks);
+					throw e;
+				}
+				return Map.of("mode", mode, "armed", rawAttack.devClientAutomation$rawDown() && rawAttack.devClientAutomation$queuedClicks() > previousClicks);
+			}
+			case "armCancel" -> {
+				return Map.of("mode", mode, "armed", RegressionCoordinator.get().requestCancellationWithQueuedAttackProbe());
+			}
+			case "inspect" -> {
+			}
+			default -> throw new IllegalArgumentException("Unknown background attack probe mode " + mode);
+		}
+		return Map.of("mode", mode, "attackDown", rawAttack.devClientAutomation$rawDown(), "queuedClicks", rawAttack.devClientAutomation$queuedClicks(),
+				"screen", minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+	}
+
+	private static Map<String, Object> probeMouseCallback(Minecraft minecraft, KeyMapping attack, KeyMappingAccess rawAttack) {
+		int button = InputConstants.MOUSE_BUTTON_LEFT;
+		if (minecraft.screen != null || minecraft.getOverlay() != null || VirtualInputState.heldMouseButton() >= 0 || rawAttack.devClientAutomation$rawDown()
+				|| rawAttack.devClientAutomation$queuedClicks() != 0 || !attack.getKey().equals(InputConstants.Type.MOUSE.getOrCreate(button))) {
+			throw new IllegalStateException("Native button probe requires an unobstructed world with a neutral, left-button attack mapping");
+		}
+		MouseHandlerAccess mouse = (MouseHandlerAccess) minecraft.mouseHandler;
+		long window = minecraft.getWindow().getWindow();
+		boolean nativeDown;
+		int nativeClicks;
+		try {
+			mouse.pressVirtualButton(window, button, 1, 0);
+			nativeDown = rawAttack.devClientAutomation$rawDown();
+			nativeClicks = rawAttack.devClientAutomation$queuedClicks();
+		} finally {
+			mouse.pressVirtualButton(window, button, 0, 0);
+			attack.setDown(false);
+			rawAttack.devClientAutomation$setQueuedClicks(0);
+		}
+		boolean virtualDown;
+		int virtualClicks;
+		boolean virtualReleased;
+		try {
+			VirtualInput.pressMouseButton(button);
+			virtualDown = rawAttack.devClientAutomation$rawDown();
+			virtualClicks = rawAttack.devClientAutomation$queuedClicks();
+			VirtualInput.releaseMouseButton();
+			virtualReleased = !rawAttack.devClientAutomation$rawDown();
+		} finally {
+			VirtualInput.releaseMouseButton();
+			attack.setDown(false);
+			rawAttack.devClientAutomation$setQueuedClicks(0);
+		}
+		return Map.of("mode", "native", "attackDown", nativeDown, "queuedClicks", nativeClicks, "virtualAttackDown", virtualDown, "virtualQueuedClicks",
+				virtualClicks, "virtualReleased", virtualReleased);
 	}
 
 	private static JsonObject readObject(HttpExchange exchange) throws IOException {

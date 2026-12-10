@@ -39,23 +39,39 @@ function Assert-Stones {
         $cell.yaw -ne -90 -or $cell.pitch -ne 20) { throw "Unsafe regression cell/pose: $($cell | ConvertTo-Json -Compress)" }
     return $cell
 }
+function Open-VirtualInventory {
+    $inventoryScreens = @(
+        'net.minecraft.client.gui.screens.inventory.InventoryScreen'
+        'net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen'
+    )
+    $screen = Invoke-Bridge Get '/screen'
+    if ($screen.screenClass -notin $inventoryScreens) {
+        if ($screen.screenClass -and $screen.screenClass -ne 'none') { throw "Expected an unobstructed world, got $($screen.screenClass)." }
+        $key = Invoke-Bridge Post '/key' @{ key = 'e' }
+        if (-not $key.handled) { throw 'Virtual inventory key did not open the screen.' }
+        $screen = Invoke-Bridge Get '/screen'
+    }
+    if ($screen.screenClass -notin $inventoryScreens) { throw "Expected the real inventory screen, got $($screen.screenClass)." }
+    return $screen.screenClass
+}
 try {
-    $ready = & "$PSScriptRoot\start-and-ready.ps1" -WorkspaceRoot $WorkspaceRoot -WorldName $WorldName -CloseOnExit -SkipRecipeViewerReady -TimeoutSeconds 360
+    $runtimeDirectory = Join-Path ([System.IO.Path]::GetFullPath($ArtifactDirectory)) 'game'
+    $ready = & "$PSScriptRoot\start-and-ready.ps1" -WorkspaceRoot $WorkspaceRoot -WorldName $WorldName `
+        -DisposableRuntimeDirectory $runtimeDirectory -CloseOnExit -SkipRecipeViewerReady -RecipeViewer none -TimeoutSeconds 360
     if (-not $ready.capabilities.backgroundInput) { throw 'Background input was not enabled.' }
     $initial = Invoke-Bridge Post '/regression/run' @{ suiteId = 'linked-storage-action-conformance'; testId = 'empty-crafting-times-out-with-slot-diagnostics' }
     if ($initial.outcome -ne 'running') { throw "Initial fixture did not start: $($initial | ConvertTo-Json -Compress)" }
-    $initial = Wait-Run 'passed'
+    $null = Wait-Run 'passed'
     $creative = Invoke-Bridge Post '/command' @{ command = 'gamemode creative @s' }
     $pose = Invoke-Bridge Post '/command' @{ command = 'tp @s 256.5 73 256.5 -90 20' }
     if (-not $creative.ok -or -not $pose.ok) { throw 'Could not set Creative reset pose.' }
-    $cell = Assert-Stones
-    $screen = Invoke-Bridge Get '/screen'
-    if (-not $screen.screenClass -or $screen.screenClass -eq 'none') {
-        $open = Invoke-Bridge Post '/key' @{ key = 'e' }
-        if (-not $open.handled) { throw 'Virtual inventory key did not open the screen.' }
-    }
+    $null = Assert-Stones
     $native = Invoke-Bridge Post $probePath @{ mode = 'native' }
-    if ($native.attackDown -or $native.queuedClicks -ne 0) { throw "Native onPress bypassed background guard: $($native | ConvertTo-Json -Compress)" }
+    if ($native.attackDown -or $native.queuedClicks -ne 0) { throw "Native button bypassed background guard: $($native | ConvertTo-Json -Compress)" }
+    if (-not $native.virtualAttackDown -or $native.virtualQueuedClicks -ne 1 -or -not $native.virtualReleased) {
+        throw "Virtual press or release failed in the same game state: $($native | ConvertTo-Json -Compress)"
+    }
+    $virtualKey = Open-VirtualInventory
     $armed = Invoke-Bridge Post $probePath @{ mode = 'armStart' }
     if (-not $armed.armed) { throw "Entry attack was not armed: $($armed | ConvertTo-Json -Compress)" }
     $entry = Wait-Run 'passed'
@@ -65,12 +81,8 @@ try {
     }
     $afterEntry = Invoke-Bridge Post $probePath @{ mode = 'inspect' }
     if ($afterEntry.attackDown -or $afterEntry.queuedClicks -ne 0) { throw "Attack survived entry/normal termination: $($afterEntry | ConvertTo-Json -Compress)" }
-    $cell = Assert-Stones
-    $screen = Invoke-Bridge Get '/screen'
-    if (-not $screen.screenClass -or $screen.screenClass -eq 'none') {
-        $open = Invoke-Bridge Post '/key' @{ key = 'e' }
-        if (-not $open.handled) { throw 'Virtual key did not reopen inventory before cancellation.' }
-    }
+    $null = Assert-Stones
+    $null = Open-VirtualInventory
     $again = Invoke-Bridge Post '/regression/run' @{ suiteId = 'linked-storage-action-conformance'; testId = 'empty-crafting-times-out-with-slot-diagnostics' }
     if ($again.outcome -ne 'running') { throw 'Cancellation fixture did not start.' }
     $armedCancel = Invoke-Bridge Post $probePath @{ mode = 'armCancel' }
@@ -82,9 +94,10 @@ try {
     $afterCancel = Invoke-Bridge Post $probePath @{ mode = 'inspect' }
     if ($afterCancel.attackDown -or $afterCancel.queuedClicks -ne 0) { throw 'Attack survived cancellation.' }
     $cell = Assert-Stones
+    $runtime = Get-Content -Raw -LiteralPath (Join-Path $runtimeDirectory 'dev-client-disposable-runtime.json') | ConvertFrom-Json
     $result = [pscustomobject]@{ ok = $true; candidateIdentity = $CandidateIdentity; runtimeBuildIdentity = $RuntimeBuildIdentity;
-        world = $WorldName; native = $native; entry = $entry.diagnostics.'backgroundAttack.entry';
-        termination = $cancelled.diagnostics.'backgroundAttack.termination'; virtualKey = $open.handled; stones = $cell.stones; ownedTeardown = 'pending' }
+        world = $runtime.worldName; native = $native; virtualKey = $virtualKey; entry = $entry.diagnostics.'backgroundAttack.entry';
+        termination = $cancelled.diagnostics.'backgroundAttack.termination'; stones = $cell.stones; ownedTeardown = 'pending' }
 } finally {
     if ($null -ne $ready) {
         $stopped = Stop-OwnedClient -Ownership $ready.ownership
