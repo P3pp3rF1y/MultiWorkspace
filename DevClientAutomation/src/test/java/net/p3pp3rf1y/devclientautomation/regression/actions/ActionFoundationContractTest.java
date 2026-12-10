@@ -1,5 +1,8 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.p3pp3rf1y.devclientautomation.regression.RegressionActionRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -8,39 +11,77 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ActionFoundationContractTest {
 	@ParameterizedTest
 	@MethodSource("placementArguments")
-	void blockPlacementBindsRelativeTargetsAndSneaking(PlacementArguments params) {
-		var action = new PlaceHeldBlockAction();
-		var arguments = RegressionActionTestSupport.arguments(RegressionActionTestSupport.bind(action, params.json()), PlaceHeldBlockAction.Arguments.class);
-		assertEquals(0, arguments.x());
-		assertEquals(params.y(), arguments.y());
-		assertEquals(params.z(), arguments.z());
-		assertEquals(params.sneaking(), arguments.sneaking());
+	void bindPlaceHeldBlockReadsOffsetSneakingAndServerConfirmation(PlacementParams params) {
+		PlaceHeldBlockAction action = new PlaceHeldBlockAction();
+
+		BoundRegressionAction<?> bound = RegressionActionTestSupport.bind(action, params.json());
+		PlaceHeldBlockAction.Arguments arguments = RegressionActionTestSupport.arguments(bound, PlaceHeldBlockAction.Arguments.class);
+
+		assertEquals(params.expected(), arguments);
 	}
 
-	private static Stream<PlacementArguments> placementArguments() {
-		return Stream.of(new PlacementArguments("{}", 0, 0, false), new PlacementArguments("{\"offset\":[0,0,-1]}", 0, -1, false),
-				new PlacementArguments("{\"offset\":[0,1,0],\"sneaking\":true}", 1, 0, true));
+	private static Stream<PlacementParams> placementArguments() {
+		return Stream.of(new PlacementParams("{}", new PlaceHeldBlockAction.Arguments(0, 0, 0, false, false)),
+				new PlacementParams("{\"offset\":[0,0,-1]}", new PlaceHeldBlockAction.Arguments(0, 0, -1, false, false)),
+				new PlacementParams("{\"offset\":[0,1,0],\"sneaking\":true}", new PlaceHeldBlockAction.Arguments(0, 1, 0, true, false)),
+				new PlacementParams("{\"offset\":[0,1,0],\"sneaking\":true,\"awaitServer\":true}", new PlaceHeldBlockAction.Arguments(0, 1, 0, true, true)));
 	}
 
-	private record PlacementArguments(String json, int y, int z, boolean sneaking) {
+	private record PlacementParams(String json, PlaceHeldBlockAction.Arguments expected) {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"{\"sneaking\":\"true\"}", "{\"offset\":[0,0]}", "{\"offset\":[0,0,0.5]}", "{\"offset\":[0,0,\"-1\"]}"})
-	void blockPlacementRejectsMalformedArguments(String json) {
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(new PlaceHeldBlockAction(), json));
+	@ValueSource(strings = {"{\"sneaking\":\"true\"}", "{\"awaitServer\":\"true\"}", "{\"offset\":[0,0]}", "{\"offset\":[0,0,0.5]}",
+			"{\"offset\":[0,0,\"-1\"]}", "{\"unexpected\": true}"})
+	void bindPlaceHeldBlockRejectsMalformedArguments(String json) {
+		PlaceHeldBlockAction action = new PlaceHeldBlockAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, json));
 	}
 
 	@Test
-	void doubleChestAcceptsDefaultAndRejectsForceJoin() {
-		RegressionActionTestSupport.bind(new AssertDoubleChestAction(), "{}");
-		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(new AssertDoubleChestAction(), "{\"forceJoin\":true}"));
+	void metadataDeclaresPlacementRevisionAndDependencies() {
+		PlaceHeldBlockAction action = new PlaceHeldBlockAction();
+
+		RegressionActionMetadata metadata = action.metadata();
+
+		assertEquals(new RegressionActionMetadata("player.placeHeldBlock", "2", Set.of("minecraft:client")), metadata);
+	}
+
+	@Test
+	void bindReloadTankRejectsServerConfirmation() {
+		ReloadTankAction action = new ReloadTankAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"awaitServer\":true}"));
+	}
+
+	@Test
+	void bindRegisteredReloadTankRejectsServerConfirmation() {
+		RegressionAction action = new RegressionActionRegistry().require("fixture.tank.reload");
+		JsonObject arguments = JsonParser.parseString("{\"awaitServer\":true}").getAsJsonObject();
+
+		assertThrows(IllegalArgumentException.class, () -> action.bind(arguments, "tank reload"));
+	}
+
+	@Test
+	void bindAssertDoubleChestAcceptsDefaultArguments() {
+		AssertDoubleChestAction action = new AssertDoubleChestAction();
+
+		assertDoesNotThrow(() -> RegressionActionTestSupport.bind(action, "{}"));
+	}
+
+	@Test
+	void bindAssertDoubleChestRejectsForceJoin() {
+		AssertDoubleChestAction action = new AssertDoubleChestAction();
+
+		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"forceJoin\":true}"));
 	}
 
 	@Test
@@ -52,10 +93,14 @@ class ActionFoundationContractTest {
 				.arguments(RegressionActionTestSupport.bind(action, "{\"saveAs\": \"linker\"}"), LinkTargetStorageBlockAction.Arguments.class).saveAs());
 		assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, "{\"saveAs\": 1}"));
 	}
+
 	@Test
-	void heldUseAndBlockPlacementRejectArguments() {
+	void bindUseHeldItemAcceptsOnlyEmptyArguments() {
 		assertNoArguments(new UseHeldItemAction(), "player.useHeldItem");
-		assertNoArguments(new PlaceHeldBlockAction(), "player.placeHeldBlock");
+	}
+
+	@Test
+	void bindCloseMenuAcceptsOnlyEmptyArguments() {
 		assertNoArguments(new CloseMenuAction(), "menu.close");
 	}
 
