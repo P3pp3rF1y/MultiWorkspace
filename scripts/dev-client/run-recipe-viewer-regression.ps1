@@ -286,6 +286,17 @@ function Test-RecipeMatch {
         [object]$Expectation
     )
 
+    $recipeId = [string](Get-ObjectProperty -Object $Recipe -Name "id")
+    $expectedRecipeId = Get-ObjectProperty -Object $Expectation -Name "recipeId"
+    if (-not [string]::IsNullOrWhiteSpace($expectedRecipeId) -and $recipeId -cne $expectedRecipeId) {
+        return $false
+    }
+
+    $recipeIdPattern = Get-ObjectProperty -Object $Expectation -Name "recipeIdPattern"
+    if (-not [string]::IsNullOrWhiteSpace($recipeIdPattern) -and ([string]::IsNullOrWhiteSpace($recipeId) -or $recipeId -cnotmatch $recipeIdPattern)) {
+        return $false
+    }
+
     if (-not [string]::IsNullOrWhiteSpace($Expectation.categoryPattern) -and $Recipe.category -notmatch $Expectation.categoryPattern -and $Recipe.categoryName -notmatch $Expectation.categoryPattern) {
         return $false
     }

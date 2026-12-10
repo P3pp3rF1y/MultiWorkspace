@@ -11,6 +11,7 @@ import dev.emi.emi.api.widget.GeneratedSlotWidget;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.Widget;
 import dev.emi.emi.api.widget.WidgetHolder;
+import dev.emi.emi.runtime.EmiReloadManager;
 import dev.emi.emi.screen.RecipeScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -32,8 +33,10 @@ public class EmiRecipeViewerAutomation implements RecipeViewerAutomation {
 
 	@Override
 	public String stateJson() {
-		Screen screen = Minecraft.getInstance().screen;
-		return "{\"ok\":true," + JsonUtil.property("viewer", id()) + "," + JsonUtil.property("searchText", EmiApi.getSearchText()) + ","
+		Minecraft minecraft = Minecraft.getInstance();
+		Screen screen = minecraft.screen;
+		boolean ready = minecraft.level == null || EmiReloadManager.isLoaded();
+		return "{\"ok\":" + ready + "," + JsonUtil.property("viewer", id()) + "," + JsonUtil.property("searchText", EmiApi.getSearchText()) + ","
 				+ "\"indexStackCount\":" + EmiApi.getIndexStacks().size() + "," + "\"recipeCount\":" + EmiApi.getRecipeManager().getRecipes().size() + ","
 				+ "\"recipeScreenOpen\":" + (screen instanceof RecipeScreen) + ","
 				+ JsonUtil.property("screenClass", screen == null ? null : screen.getClass().getName()) + "}";

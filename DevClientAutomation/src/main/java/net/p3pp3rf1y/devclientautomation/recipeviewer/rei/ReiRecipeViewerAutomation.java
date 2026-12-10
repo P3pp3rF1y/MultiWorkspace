@@ -11,6 +11,7 @@ import me.shedaniel.rei.api.client.view.ViewSearchBuilder;
 import me.shedaniel.rei.api.common.display.Display;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
+import me.shedaniel.rei.api.common.plugins.PluginManager;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -39,8 +40,9 @@ public class ReiRecipeViewerAutomation implements RecipeViewerAutomation {
 		TextField searchTextField = REIRuntime.getInstance().getSearchTextField();
 		return "{\"ok\":true," + JsonUtil.property("viewer", id()) + ","
 				+ JsonUtil.property("searchText", searchTextField == null ? null : searchTextField.getText()) + "," + "\"indexStackCount\":"
-				+ EntryRegistry.getInstance().size() + "," + "\"recipeCount\":" + DisplayRegistry.getInstance().displaySize() + "," + "\"recipeScreenOpen\":"
-				+ isRecipeScreenOpen(screen) + "," + JsonUtil.property("screenClass", screen == null ? null : screen.getClass().getName()) + "}";
+				+ EntryRegistry.getInstance().size() + "," + "\"recipeCount\":" + DisplayRegistry.getInstance().displaySize() + ",\"reloading\":"
+				+ PluginManager.areAnyReloading() + ",\"recipeScreenOpen\":" + isRecipeScreenOpen(screen) + ","
+				+ JsonUtil.property("screenClass", screen == null ? null : screen.getClass().getName()) + "}";
 	}
 
 	@Override

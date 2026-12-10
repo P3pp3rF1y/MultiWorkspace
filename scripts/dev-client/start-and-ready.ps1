@@ -74,7 +74,6 @@ if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) {
     if (-not [string]::IsNullOrWhiteSpace($DisposableRuntimeDirectory)) {
         $runtimeId = [guid]::NewGuid().ToString()
         $runtimeWorldName = "$WorldName $runtimeId"
-        Set-Content -LiteralPath (Join-Path $gamePath 'options.txt') -Value 'onboardAccessibility:false' -Encoding utf8 -NoNewline
         [ordered]@{
             id = $runtimeId
             path = $gamePath
@@ -185,21 +184,30 @@ if (-not $capabilities.backgroundInput) {
     throw "Regression client was not launched with background-safe input enabled."
 }
 
+$onboardingContinued = $false
 if ($LoadWorld -and -not $state.playerLoaded) {
-    $onboardingContinued = $false
     do {
         Start-Sleep -Seconds 1
         $state = Invoke-BridgeJson -Method Get -Path "/state"
-        if ($state.screenSimpleName -eq "AccessibilityOnboardingScreen" -and -not $onboardingContinued) {
+        if ($state.screenSimpleName -ceq "AccessibilityOnboardingScreen" -and -not $onboardingContinued) {
             $screen = Invoke-BridgeJson -Method Get -Path "/screen"
-            if ($screen.screenClass -ne "net.minecraft.client.gui.screens.AccessibilityOnboardingScreen") {
-                throw "First-run onboarding screen changed during inspection."
+            if ($screen.screenClass -cne "net.minecraft.client.gui.screens.AccessibilityOnboardingScreen") {
+                throw "First-run onboarding screen changed during inspection (screenClass=$($screen.screenClass))."
             }
-            # The sole vanilla Button is Continue; the other controls are a cycle button and settings links.
-            $continueWidgets = @($screen.widgets | Where-Object { $_.type -eq "net.minecraft.client.gui.components.Button" -and $_.visible -and $_.active })
-            if ($continueWidgets.Count -ne 1) { throw "Expected exactly one active Continue button on first-run onboarding screen." }
-            $click = Invoke-BridgeJson -Method Post -Path "/click-widget" -Body @{ index = $continueWidgets[0].index }
-            if (-not $click.ok -or $click.index -ne $continueWidgets[0].index) { throw "Could not continue first-run onboarding through virtual widget input." }
+            # Use the concrete button type so the Continue label can stay localized.
+            $continueWidgets = @($screen.widgets | Where-Object { $_.type -ceq "net.minecraft.client.gui.components.Button" -and $_.visible -is [bool] -and $_.visible -and $_.active -is [bool] -and $_.active })
+            if ($continueWidgets.Count -ne 1) {
+                $widgets = @($screen.widgets | Select-Object index, type, visible, active)
+                throw "Expected exactly one active Continue button on first-run onboarding screen (matched=$($continueWidgets.Count), widgets=$(ConvertTo-Json -InputObject $widgets -Compress))."
+            }
+            $index = $continueWidgets[0].index
+            if (($index -isnot [int] -and $index -isnot [long]) -or $index -lt 0 -or $index -gt [int]::MaxValue) {
+                throw "Invalid Continue button index on first-run onboarding screen: $index."
+            }
+            $click = Invoke-BridgeJson -Method Post -Path "/click-widget" -Body @{ index = $index }
+            if (-not $click.ok -or $click.index -ne $index) {
+                throw "Could not continue first-run onboarding through virtual widget input (index=$index, responseIndex=$($click.index), ok=$($click.ok))."
+            }
             $onboardingContinued = $true
             continue
         }
@@ -209,7 +217,7 @@ if ($LoadWorld -and -not $state.playerLoaded) {
     } while ((Get-Date) -lt $deadline)
 
     if ($state.screenSimpleName -ne "TitleScreen") {
-        throw "Timed out waiting for title screen before loading world."
+        throw "Timed out waiting for title screen before loading world (screenSimpleName=$($state.screenSimpleName), onboardingContinued=$onboardingContinued)."
     }
 
     $worldLoad = Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $runtimeWorldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 }
@@ -217,6 +225,8 @@ if ($LoadWorld -and -not $state.playerLoaded) {
 }
 
 $ready = $false
+$viewerName = $null
+$reloading = $null
 do {
     Start-Sleep -Seconds 1
     $state = Invoke-BridgeJson -Method Get -Path "/state"
@@ -228,14 +238,18 @@ do {
         continue
     }
     $viewerState = Invoke-BridgeJson -Method Get -Path "/recipe-viewer/state"
-    if ($viewerState.ok -and (-not $LoadWorld -or ($state.playerLoaded -and $viewerState.indexStackCount -gt 0))) {
+    $viewerName = if ($viewerState.ok) { $viewerState.viewer }
+    $reloadStatus = $viewerState.PSObject.Properties['reloading']
+    $reloading = if ($null -ne $reloadStatus) { $reloadStatus.Value }
+    $viewerIdle = $viewerName -ne 'rei' -or ($reloading -is [bool] -and -not $reloading)
+    if ($viewerState.ok -and $viewerIdle -and (-not $LoadWorld -or ($state.playerLoaded -and $viewerState.indexStackCount -gt 0))) {
         $ready = $true
         break
     }
 } while ((Get-Date) -lt $deadline)
 
 if (-not $ready) {
-    throw "Timed out waiting for dev-client world/player or recipe-viewer readiness (playerLoaded=$($state.playerLoaded), screenSimpleName=$($state.screenSimpleName))."
+    throw "Timed out waiting for dev-client world/player or recipe-viewer readiness (playerLoaded=$($state.playerLoaded), screenSimpleName=$($state.screenSimpleName), viewer=$viewerName, reloading=$reloading)."
 }
 
 $bridgeUri = [uri]$ownership.baseUrl
@@ -246,6 +260,7 @@ $bridgeUri = [uri]$ownership.baseUrl
     ownership = $ownership
     baseUrl = $ownership.baseUrl
     state = Invoke-BridgeJson -Method Get -Path "/state"
+    onboardingContinued = $onboardingContinued
 	capabilities = $capabilities
     recipeViewer = if ($SkipRecipeViewerReady) { $null } else { $viewerState }
 }

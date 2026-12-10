@@ -27,8 +27,8 @@ try {
     if (-not $result.ok -or $result.launched -or $result.discoveryPath -ne (Join-Path $runtime 'dev-client-automation.json') -or
             $manifest.id -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or
             $manifest.path -ne [System.IO.Path]::GetFullPath($runtime) -or -not $manifest.worldName -or $manifest.state -ne 'active' -or
-            (Get-Content -LiteralPath (Join-Path $runtime 'options.txt') -Raw) -cne 'onboardAccessibility:false') {
-        throw 'Disposable runtime preflight did not create the required fresh manifest and aligned discovery path.'
+            (Test-Path -LiteralPath (Join-Path $runtime 'options.txt'))) {
+        throw 'Disposable runtime preflight did not create the required fresh manifest and aligned discovery path with untouched options.'
     }
     $cases += 'fresh-manifest-and-discovery'
 

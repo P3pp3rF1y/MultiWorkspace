@@ -10,20 +10,39 @@ $fixture = @'
 import json, os, sys
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
-root=Path(sys.argv[1]); mode=sys.argv[2]; loader=sys.argv[3]; version=sys.argv[4]; loaded=False
+root=Path(sys.argv[1]); mode=sys.argv[2]; loader=sys.argv[3]; version=sys.argv[4]; loaded=False; clicks=0; viewer_polls=0
+onboarding=mode in ('onboarding','ambiguous-onboarding')
+onboarding_class='net.minecraft.client.gui.screens.AccessibilityOnboardingScreen'
+button_class='net.minecraft.client.gui.components.Button'
 class Client(BaseHTTPRequestHandler):
  def log_message(self,*args): pass
  def respond(self):
-  global loaded
-  self.rfile.read(int(self.headers.get('Content-Length',0)))
+  global loaded, clicks, viewer_polls
+  body=self.rfile.read(int(self.headers.get('Content-Length',0)))
   stop=False
   if self.path=='/state':
-   player=mode not in ('pending-world','bridge-only')
+   player=(loaded if onboarding else mode not in ('pending-world','bridge-only'))
    screen='ReceivingLevelScreen' if mode=='receiving' or (mode=='pending-world' and loaded) else ('TitleScreen' if not player else 'None')
+   if onboarding and clicks==0: screen='AccessibilityOnboardingScreen'
    response={'playerLoaded':player,'screenSimpleName':screen}
+  elif self.path=='/screen' and onboarding:
+   widgets=[{'index':8,'type':button_class,'visible':True,'active':True},
+            {'index':9,'type':button_class,'visible':False,'active':True},
+            {'index':10,'type':button_class,'visible':True,'active':False},
+            {'index':11,'type':button_class+'Subclass','visible':True,'active':True}]
+   if mode=='ambiguous-onboarding': widgets.append({'index':12,'type':button_class,'visible':True,'active':True})
+   response={'screenClass':onboarding_class,'widgets':widgets}
+  elif self.path=='/click-widget' and mode=='onboarding' and clicks==0 and json.loads(body)=={'index':8}:
+   clicks+=1; response={'ok':True,'index':8}
   elif self.path=='/capabilities': response={'ok':True,'protocolVersion':1,'loader':loader,'minecraftVersion':version,'backgroundInput':True}
-  elif self.path=='/world/load': loaded=True; response={'ok':True}
-  elif self.path=='/recipe-viewer/state': response={'ok':True,'indexStackCount':0 if mode=='pending-viewer' else 1}
+  elif self.path=='/world/load' and (not onboarding or clicks==1): loaded=True; response={'ok':True}
+  elif self.path=='/recipe-viewer/state':
+   viewer_polls+=1
+   response={'ok':True,'indexStackCount':0 if mode=='pending-viewer' else 1,'viewer':'jei'}
+   if mode in ('rei-reloading','rei-status-missing','rei-reloaded'):
+    response['viewer']='rei'
+    if mode=='rei-reloading' or (mode=='rei-reloaded' and viewer_polls==1): response['reloading']=True
+    elif mode=='rei-reloaded': response['reloading']=False
   elif self.path=='/client/stop': response={'ok':True}; stop=True
   else: self.send_error(404); return
   data=json.dumps(response).encode(); self.send_response(200); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
@@ -34,32 +53,42 @@ server=HTTPServer(('127.0.0.1',0),Client); (root/'workspace/run/dev-client-autom
 while not server.stopped: server.handle_request()
 '@
 $fixture | Set-Content -LiteralPath "$directory/client.py" -Encoding utf8
-foreach ($mode in @('pending-world', 'receiving', 'pending-viewer', 'ready', 'ready-viewer', 'bridge-only')) {
+$viewerModes = @('pending-viewer', 'ready-viewer', 'rei-reloading', 'rei-status-missing', 'rei-reloaded')
+$modes = @('pending-world', 'receiving', 'ready', 'bridge-only', 'onboarding', 'ambiguous-onboarding') + $viewerModes
+foreach ($mode in $modes) {
     $root = Join-Path $directory $mode
     $null = New-Item -ItemType Directory -Force -Path "$root/workspace/run"
     "@`"$python`" `"$directory/client.py`" `"$root`" $mode forge 1.20.1" | Set-Content -LiteralPath "$root/gradlew.bat" -Encoding ascii
     $ownership = $null; $cleanup = $null; $failure = $null; $launch = $null
     try {
         try {
-            $launch = & "$PSScriptRoot/start-and-ready.ps1" -WorkspaceRoot $root -TimeoutSeconds 6 -CloseOnExit -MinimalRuntime -SkipRecipeViewerReady:($mode -notin @('pending-viewer', 'ready-viewer')) -LoadWorld:($mode -ne 'bridge-only')
+            $launch = & "$PSScriptRoot/start-and-ready.ps1" -WorkspaceRoot $root -TimeoutSeconds 6 -CloseOnExit -MinimalRuntime -SkipRecipeViewerReady:($mode -notin $viewerModes) -LoadWorld:($mode -ne 'bridge-only')
             $ownership = $launch.ownership
         } catch {
             $failure = $_
             $ownership = $_.Exception.Data['ClientOwnership']
             $cleanup = $_.Exception.Data['ClientLifecycle']
         }
-        $expectedFailure = $mode -in @('pending-world', 'receiving', 'pending-viewer')
+        $expectedFailure = $mode -in @('pending-world', 'receiving', 'pending-viewer', 'ambiguous-onboarding', 'rei-reloading', 'rei-status-missing')
         Assert-True (($null -ne $failure) -eq $expectedFailure) "$mode produced the wrong startup outcome."
         Assert-True ($null -ne $ownership -and $ownership.processId) "$mode lost owned startup identity."
         if ($expectedFailure) {
-            Assert-True ($failure.Exception.Message -like '*world/player or recipe-viewer readiness*' -and $null -eq $launch) "$mode returned a launch product or lost its readiness diagnosis."
+            $diagnosis = if ($mode -eq 'ambiguous-onboarding') { '*exactly one active Continue button*matched=2*' } else { '*world/player or recipe-viewer readiness*' }
+            Assert-True ($failure.Exception.Message -like $diagnosis -and $null -eq $launch) "$mode returned a launch product or lost its readiness diagnosis."
+            if ($mode -eq 'rei-reloading') {
+                Assert-True ($failure.Exception.Message -like '*viewer=rei, reloading=True*') "$mode lost the active reload diagnosis."
+            }
         } else {
             Assert-True ($launch.baseUrl -and $launch.capabilities.backgroundInput) "$mode did not return a ready launch."
+            Assert-True ($launch.onboardingContinued -eq ($mode -eq 'onboarding')) "$mode reported the wrong onboarding outcome."
+            if ($mode -eq 'rei-reloaded') {
+                Assert-True ($launch.recipeViewer.reloading -is [bool] -and -not $launch.recipeViewer.reloading) "$mode returned before REI finished reloading."
+            }
         }
     } finally {
         if ($null -ne $ownership -and $null -eq $cleanup) { $cleanup = Stop-OwnedClient -Ownership $ownership -WaitForRegression:$false }
-        @{ ownership = $ownership; lifecycle = $cleanup; error = if ($failure) { $failure.Exception.Message } else { $null } } | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath "$root/evidence.json"
+        @{ ownership = $ownership; lifecycle = $cleanup; onboardingContinued = $launch.onboardingContinued; error = if ($failure) { $failure.Exception.Message } else { $null } } | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath "$root/evidence.json"
     }
     Assert-True ($cleanup.ok -and -not $cleanup.forced -and -not (Get-Process -Id $ownership.processId -ErrorAction SilentlyContinue)) "$mode did not cleanly stop only its owned client."
 }
-[pscustomobject]@{ ok = $true; scenarios = 6; artifacts = $directory }
+[pscustomobject]@{ ok = $true; scenarios = $modes.Count; artifacts = $directory }
