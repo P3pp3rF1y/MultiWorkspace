@@ -126,7 +126,7 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(353, testCount);
+			assertEquals(354, testCount);
 			assertEquals(34, fixtureCount);
 		}
 	}

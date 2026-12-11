@@ -136,6 +136,7 @@
       "timeoutTicks": 700,
       "steps": [
         {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "deepslate-support", "action": "fixture.block.set", "args": {"block": "minecraft:deepslate", "offset": [2,-1,-2]}},
         {"id": "wear-backpack", "action": "player.setInventorySlot", "args": {"slot": 38, "item": "sophisticatedbackpacks:backpack", "count": 1, "clearMatching": true}},
         {"id": "upgrade", "action": "fixture.backpack.setUpgrade", "args": {"inventorySlot": 38, "item": "sophisticatedbackpacks:sleeping_upgrade"}},
         {"id": "open", "action": "input.backpackKeybind", "args": {"operation": "open"}},
@@ -148,6 +149,31 @@
         {"id": "reload-deployment", "action": "fixture.sleepingBag.reloadBlockEntities"},
         {"id": "pick-up", "action": "backpack.pickupPlaced"},
         {"id": "restored-chest-slot", "action": "assert.sleepingBagDeployment", "args": {"deployed": false, "backpackPresent": false, "returnedSlot": 38}}
+      ]
+    },
+    {
+      "id": "empty-inventory-interaction-takes-priority-over-sleeping-bag",
+      "tags": ["backpack", "sleeping", "deployment", "restock"],
+      "timeoutTicks": 700,
+      "steps": [
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "empty-barrel-support", "action": "fixture.block.set", "args": {"block": "minecraft:barrel", "offset": [2,-1,-2]}},
+        {"id": "wear-backpack", "action": "player.setInventorySlot", "args": {"slot": 38, "item": "sophisticatedbackpacks:iron_backpack", "count": 1, "clearMatching": true}},
+        {"id": "sleeping-upgrade", "action": "fixture.backpack.setUpgrade", "args": {"inventorySlot": 38, "item": "sophisticatedbackpacks:sleeping_upgrade"}},
+        {"id": "restock-upgrade", "action": "fixture.backpack.setUpgrade", "args": {"inventorySlot": 38, "slot": 1, "item": "sophisticatedbackpacks:restock_upgrade"}},
+        {"id": "open", "action": "input.backpackKeybind", "args": {"operation": "open"}},
+        {"id": "menu", "action": "await.menu", "args": {"kind": "backpackItem"}},
+        {"id": "tab", "action": "menu.openUpgradeTab"},
+        {"id": "enable-key", "action": "menu.clickSleepingControl", "args": {"control": "key"}},
+        {"id": "close", "action": "menu.close"},
+        {"id": "restock", "action": "input.backpackKeybind", "args": {"operation": "blockInteraction"}},
+        {"id": "reopen-carried-backpack", "action": "input.backpackKeybind", "args": {"operation": "open"}},
+        {"id": "still-carried", "action": "await.menu", "args": {"kind": "backpackItem"}},
+        {"id": "close-after-restock", "action": "menu.close"},
+        {"id": "remains-packed", "action": "assert.sleepingBagDeployment", "args": {"deployed": false, "backpackPresent": false, "returnedSlot": 38}},
+        {"id": "disable-restock", "action": "fixture.backpack.setUpgrade", "args": {"inventorySlot": 38, "slot": 1, "item": "sophisticatedbackpacks:restock_upgrade", "enabled": false}},
+        {"id": "deploy", "action": "input.backpackKeybind", "args": {"operation": "blockInteraction"}},
+        {"id": "deployed", "action": "assert.sleepingBagDeployment", "args": {"keyEnabled": true}}
       ]
     }
   ]
