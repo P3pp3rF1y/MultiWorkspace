@@ -43,10 +43,10 @@ class SelectedResourceBindingTest {
 		assertEquals(Set.of("backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
 				"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json", "controller-deposit.json",
 				"tier-upgrade-recipes.json", "vanilla-double-chest-upgrade.json", "linked-storage-sorting.json", "linked-pump-fluid-transfer.json",
-				"backpack-crafting.json", "storage-break-drop-limit.json", "jei-recipe-transfer.json", "storage-compression.json", "storage-tanks.json",
-				"storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json", "storage-packed-chest-waterlogging.json"),
-				unselectedEntries);
-		assertEquals(41, entries.size());
+				"backpack-crafting.json", "backpack-crafting-tweaks.json", "storage-break-drop-limit.json", "jei-recipe-transfer.json",
+				"storage-compression.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json",
+				"storage-packed-chest-waterlogging.json"), unselectedEntries);
+		assertEquals(42, entries.size());
 		assertEquals(20, backpackCases);
 		assertEquals(2, storageCases);
 	}
