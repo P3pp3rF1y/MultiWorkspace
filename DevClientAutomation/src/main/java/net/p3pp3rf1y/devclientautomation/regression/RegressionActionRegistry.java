@@ -10,6 +10,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertCompressionAct
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertControllerLinkGroupsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertControllerLinkLineAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertControllerSharedGroupAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertCraftingTweakButtonsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertDoubleChestAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertHeldBackpackContentsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertHeldBackpackFilterAction;
@@ -69,6 +70,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.CaptureNestedMovingS
 import net.p3pp3rf1y.devclientautomation.regression.actions.CaptureScreenshotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClearMainHandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickCapturedMobAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ClickCraftingTweakButtonAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickPlayerInventorySlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickPumpControlAction;
@@ -132,6 +134,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionActionMeta
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueContract;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueStore;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueTypes;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ReinitializeScreenAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadChunkBlockEntitiesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadFixtureControllerAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadMovingStorageAction;
@@ -453,6 +456,9 @@ public final class RegressionActionRegistry {
 		register(new ClickUpgradeSlotAction());
 		register(new OpenUpgradeTabAction());
 		register(new SetUpgradeTabAction());
+		register(new AssertCraftingTweakButtonsAction());
+		register(new ClickCraftingTweakButtonAction());
+		register(new ReinitializeScreenAction());
 		register(new SetCraftingRefillAction());
 		register(new AssertUpgradeSlotAction());
 		register(new AssertMovingMenuPresentationAction());

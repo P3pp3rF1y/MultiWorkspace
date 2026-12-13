@@ -28,6 +28,7 @@ class SharedJvmContractTest {
 			assert.controllerLinkGroups|1|minecraft:client,sophisticatedstorage
 			assert.controllerLinkLine|1|minecraft:client,sophisticatedstorage
 			assert.controllerSharedGroup|2|minecraft:client,sophisticatedstorage
+			assert.craftingTweakButtons|1|craftingtweaks,minecraft:client,sophisticatedcore
 			assert.createMountedLinkedStorage|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.createTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.createTankPartition|1|minecraft:client,sophisticatedstoragecreateintegration
@@ -161,6 +162,7 @@ class SharedJvmContractTest {
 			menu.captureInventoryInteractionLayout|1|minecraft:client,sophisticatedinventoryinteractions
 			menu.captureLinkedRevision|1|minecraft:client
 			menu.clickCapturedMob|1|minecraft:client,sophisticatedbackpacks
+			menu.clickCraftingTweakButton|1|craftingtweaks,minecraft:client,sophisticatedcore
 			menu.clickPlayerInventorySlot|1|minecraft:client
 			menu.clickPumpControl|1|minecraft:client,sophisticatedcore
 			menu.clickSettingsControl|1|minecraft:client,sophisticatedcore
@@ -216,6 +218,7 @@ class SharedJvmContractTest {
 			recipeviewer.transferRecipe|1|jei,minecraft:client
 			sable.assembleArea|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			sable.assembleConnected|1|devclientautomation:disposableRuntime,minecraft:client,sable
+			screen.reinitialize|1|minecraft:client
 			storage.linkBlock|1|minecraft:client,sophisticatedstorage
 			storage.setBlockSlot|2|minecraft:client,sophisticatedstorage
 			world.removeSleepingBagSupport|1|minecraft:client,sophisticatedbackpacks
@@ -416,6 +419,9 @@ class SharedJvmContractTest {
 			menu.clickUpgradeSlot
 			menu.openUpgradeTab
 			menu.setUpgradeTab
+			assert.craftingTweakButtons
+			menu.clickCraftingTweakButton
+			screen.reinitialize
 			menu.setCraftingRefill
 			assert.upgradeSlot
 			assert.movingMenuPresentation
@@ -428,6 +434,7 @@ class SharedJvmContractTest {
 	private static final String CANONICAL_SUITE_TESTS = """
 			backpack-menu:vanilla-workstation-actions-execute-with-valid-fixture,vanilla-workstation-actions-reject-invalid-context,vanilla-workstation-actions-cleanup-closes-screen,vanilla-workstation-harness-cleanup-restores-baseline,held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-crafting-tweaks:crafting-menu-survives-reinitialize-reopen-and-disconnect,crafting-buttons-survive-toggle-reinitialize-and-reopen,crafting-tweaks-actions-live-contracts
 			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot,empty-inventory-interaction-takes-priority-over-sleeping-bag
 			backpack-filters:basic-filter-input-allow-diamond-block-redstone,advanced-filter-input-allow-diamond-block-redstone,basic-filter-output-block-redstone-allow-diamond,advanced-filter-output-block-redstone-allow-diamond
@@ -476,7 +483,7 @@ class SharedJvmContractTest {
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
 
-		assertEquals(201, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(204, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(CANONICAL_ACTION_ORDER.strip(), String.join("\n", registry.all().keySet()));
 	}
@@ -535,13 +542,13 @@ class SharedJvmContractTest {
 		Map<String, List<String>> expectedSuiteTests = suiteTests(CANONICAL_SUITE_TESTS);
 		JsonObject actions = catalog.getAsJsonObject("actions");
 
-		assertEquals(41, suites.size());
-		assertEquals(354, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(42, suites.size());
+		assertEquals(357, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(expectedSuiteTests.keySet().stream().toList(),
 				catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
 		assertEquals(expectedSuiteTests, suiteTests(catalog.getAsJsonObject("suiteTests")));
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), actions.keySet().stream().toList());
-		assertEquals(201, actions.size());
+		assertEquals(204, actions.size());
 		assertCatalogActionMetadata(actions);
 	}
 
