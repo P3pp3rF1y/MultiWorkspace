@@ -29,6 +29,7 @@ class SharedJvmContractTest {
 			assert.controllerLinkGroups|1|minecraft:client,sophisticatedstorage
 			assert.controllerLinkLine|1|minecraft:client,sophisticatedstorage
 			assert.controllerSharedGroup|2|minecraft:client,sophisticatedstorage
+			assert.craftingTweakButtons|1|craftingtweaks,minecraft:client,sophisticatedcore
 			assert.createMountedLinkedStorage|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.createTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.createTankPartition|1|minecraft:client,sophisticatedstoragecreateintegration
@@ -162,6 +163,7 @@ class SharedJvmContractTest {
 			menu.captureInventoryInteractionLayout|1|minecraft:client,sophisticatedinventoryinteractions
 			menu.captureLinkedRevision|1|minecraft:client
 			menu.clickCapturedMob|1|minecraft:client,sophisticatedbackpacks
+			menu.clickCraftingTweakButton|1|craftingtweaks,minecraft:client,sophisticatedcore
 			menu.clickPlayerInventorySlot|1|minecraft:client
 			menu.clickPumpControl|1|minecraft:client,sophisticatedcore
 			menu.clickSettingsControl|1|minecraft:client,sophisticatedcore
@@ -217,6 +219,7 @@ class SharedJvmContractTest {
 			recipeviewer.transferRecipe|1|jei,minecraft:client
 			sable.assembleArea|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			sable.assembleConnected|1|devclientautomation:disposableRuntime,minecraft:client,sable
+			screen.reinitialize|1|minecraft:client
 			storage.linkBlock|1|minecraft:client,sophisticatedstorage
 			storage.setBlockSlot|2|minecraft:client,sophisticatedstorage
 			world.removeSleepingBagSupport|1|minecraft:client,sophisticatedbackpacks
@@ -416,6 +419,9 @@ class SharedJvmContractTest {
 			menu.clickUpgradeSlot
 			menu.openUpgradeTab
 			menu.setUpgradeTab
+			assert.craftingTweakButtons
+			menu.clickCraftingTweakButton
+			screen.reinitialize
 			menu.setCraftingRefill
 			assert.upgradeSlot
 			assert.movingMenuPresentation
@@ -437,6 +443,7 @@ class SharedJvmContractTest {
 			backpack-jukebox-death:held-backpack-jukebox-keep-inventory-death-stops-and-replays,advanced-held-backpack-jukebox-death-replays-immediately,advanced-jukebox-death-replays-after-expiry
 			reliquary-resurrection:generic-kill-without-rescue-item-completes-death,generic-kill-preserves-angelheart-vial,generic-kill-preserves-phoenix-down,generic-kill-preserves-both-rescue-items,ordinary-fire-rescues-with-angelheart-vial,ordinary-wither-rescues-with-phoenix-down,ordinary-generic-rescues-with-angelheart-vial,ordinary-generic-prefers-angelheart-vial-before-phoenix-down,lethal-damage-rejects-creative-immunity,player-health-observes-server-and-client-state,player-health-reports-server-below-minimum
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-crafting-tweaks:crafting-menu-survives-reinitialize-reopen-and-disconnect,crafting-buttons-survive-toggle-reinitialize-and-reopen,crafting-tweaks-actions-live-contracts
 			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot,empty-inventory-interaction-takes-priority-over-sleeping-bag
 			backpack-filters:basic-filter-input-allow-diamond-block-redstone,advanced-filter-input-allow-diamond-block-redstone,basic-filter-output-block-redstone-allow-diamond,advanced-filter-output-block-redstone-allow-diamond
@@ -480,11 +487,11 @@ class SharedJvmContractTest {
 	void allReturnsCanonicalActionMetadataInRegistrationOrder() {
 		Map<String, RegressionActionMetadata> actions = new RegressionActionRegistry().all();
 
-		assertEquals(201, actions.size());
+		assertEquals(204, actions.size());
 		String actual = actions.values().stream().sorted(Comparator.comparing(RegressionActionMetadata::id))
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
-		assertEquals(201, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(204, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(REVISION_TWO, actions.values().stream().filter(metadata -> metadata.revision().equals("2")).map(RegressionActionMetadata::id)
 				.collect(java.util.stream.Collectors.toSet()));
@@ -560,10 +567,10 @@ class SharedJvmContractTest {
 		Map<String, RegressionSuite> suites = RegressionCoordinator.loadSuites();
 		JsonObject catalog = json(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites));
 
-		assertEquals(41, suites.size());
-		assertEquals(361, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(42, suites.size());
+		assertEquals(364, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
-		assertEquals(201, catalog.getAsJsonObject("actions").size());
+		assertEquals(204, catalog.getAsJsonObject("actions").size());
 		assertEquals(CANONICAL_SUITE_TESTS.strip().lines().toList(), suites.values().stream()
 				.map(suite -> suite.suiteId() + ":" + String.join(",", suite.tests().stream().map(RegressionTest::id).toList())).toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), catalog.getAsJsonObject("actions").keySet().stream().toList());
