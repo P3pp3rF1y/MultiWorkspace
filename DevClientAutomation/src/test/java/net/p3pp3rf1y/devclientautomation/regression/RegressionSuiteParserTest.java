@@ -49,24 +49,67 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RegressionSuiteParserTest {
 	@Test
+	void craftingTweaksSuiteGatesOnlyTheCompatCases() throws IOException {
+		RegressionSuite suite = RegressionSuiteParser.parse(readCraftingTweaksSuite(), new RegressionActionRegistry());
+		assertEquals(Set.of(), suite.requires());
+		assertEquals(List.of("crafting-menu-survives-reinitialize-reopen-and-disconnect", "crafting-buttons-survive-toggle-reinitialize-and-reopen",
+				"crafting-tweaks-actions-live-contracts"), suite.tests().stream().map(RegressionTest::id).toList());
+		assertEquals(List.of(Set.of(), Set.of("craftingtweaks"), Set.of("craftingtweaks")), suite.tests().stream().map(RegressionTest::requires).toList());
+		assertTrue(suite.tests().get(0).prepareTestCell());
+	}
+
+	@Test
+	void craftingTweaksSuiteRejectsMalformedActionBindings() throws IOException {
+		JsonObject suite = readCraftingTweaksSuite();
+		assertMalformedCraftingTweaksStep(suite, "opened-three", "{\"count\":\"3\"}", "Argument count on step opened-three must be numeric");
+		assertMalformedCraftingTweaksStep(suite, "rotate", "{\"tweak\":\"mirror\"}", "Argument tweak on step rotate must be rotate, balance, or clear");
+		assertMalformedCraftingTweaksStep(suite, "first-reinitialize", "{\"width\":\"same\"}", "Action on step first-reinitialize does not accept arguments");
+	}
+
+	@Test
+	void craftingTweaksSuiteRejectsScalarCaseRequirements() throws IOException {
+		JsonObject suite = readCraftingTweaksSuite();
+		suite.getAsJsonArray("tests").get(1).getAsJsonObject().addProperty("requires", "craftingtweaks");
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> RegressionSuiteParser.parse(suite, new RegressionActionRegistry()));
+		assertEquals("Missing array requires on test crafting-buttons-survive-toggle-reinitialize-and-reopen", error.getMessage());
+	}
+
+	private JsonObject readCraftingTweaksSuite() throws IOException {
+		try (InputStream stream = getClass().getResourceAsStream("/devclientautomation/regressions/backpack-crafting-tweaks.json")) {
+			assertTrue(stream != null);
+			return JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+		}
+	}
+
+	private static void assertMalformedCraftingTweaksStep(JsonObject original, String stepId, String arguments, String message) {
+		JsonObject suite = original.deepCopy();
+		JsonObject step = suite.getAsJsonArray("tests").get(1).getAsJsonObject().getAsJsonArray("steps").asList().stream().map(entry -> entry.getAsJsonObject())
+				.filter(entry -> entry.get("id").getAsString().equals(stepId)).findFirst().orElseThrow();
+		step.add("args", JsonParser.parseString(arguments));
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> RegressionSuiteParser.parse(suite, new RegressionActionRegistry()));
+		assertEquals(message, error.getMessage());
+	}
+
+	@Test
 	void indexedResourcesRetainCanonicalSuiteTestFixtureAndBackpackOrder() throws IOException {
 		try (InputStream stream = getClass().getResourceAsStream("/devclientautomation/regressions/index.json")) {
 			assertTrue(stream != null);
 			JsonArray index = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
 			List<String> indexedPaths = index.asList().stream().map(entry -> entry.getAsString()).toList();
 
-			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-sleeping.json", "backpack-filters.json",
-					"backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json",
-					"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json",
-					"backpack-create-disassembly.json", "storage-menu.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json",
-					"storage-tanks-inmotion.json", "storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json",
-					"vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json",
-					"controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json",
-					"linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json",
-					"linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json",
-					"linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json",
-					"jei-recipe-transfer.json"), indexedPaths);
-			assertEquals(41, indexedPaths.size());
+			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-crafting-tweaks.json", "backpack-cooking.json",
+					"backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
+					"reliquary-resurrection.json", "inventory-interactions-keybind.json", "inventory-interactions-layout.json",
+					"item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json", "storage-tanks.json",
+					"storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json", "storage-compression.json",
+					"storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "vanilla-double-chest-upgrade.json",
+					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
+					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
+					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
+					"linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json", "linked-storage-interoperability.json",
+					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json", "jei-recipe-transfer.json"),
+					indexedPaths);
+			assertEquals(42, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
 			try (Stream<Path> resources = Files.list(resourceDirectory)) {
@@ -74,7 +117,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(42, physicalJson.size());
+				assertEquals(43, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -121,8 +164,8 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(359, testCount);
-			assertEquals(34, fixtureCount);
+			assertEquals(362, testCount);
+			assertEquals(35, fixtureCount);
 		}
 	}
 

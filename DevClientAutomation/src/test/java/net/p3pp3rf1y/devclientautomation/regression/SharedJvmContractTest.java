@@ -23,6 +23,7 @@ class SharedJvmContractTest {
 			assert.controllerLinkGroups|1|minecraft:client,sophisticatedstorage
 			assert.controllerLinkLine|1|minecraft:client,sophisticatedstorage
 			assert.controllerSharedGroup|2|minecraft:client,sophisticatedstorage
+			assert.craftingTweakButtons|1|craftingtweaks,minecraft:client,sophisticatedcore
 			assert.createMountedLinkedStorage|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.createTank|1|minecraft:client,sophisticatedstoragecreateintegration
 			assert.createTankPartition|1|minecraft:client,sophisticatedstoragecreateintegration
@@ -158,6 +159,7 @@ class SharedJvmContractTest {
 			menu.captureInventoryInteractionLayout|1|minecraft:client,sophisticatedinventoryinteractions
 			menu.captureLinkedRevision|1|minecraft:client
 			menu.clickCapturedMob|1|minecraft:client,sophisticatedbackpacks
+			menu.clickCraftingTweakButton|1|craftingtweaks,minecraft:client,sophisticatedcore
 			menu.clickPlayerInventorySlot|1|minecraft:client
 			menu.clickPumpControl|1|minecraft:client,sophisticatedcore
 			menu.clickSettingsControl|1|minecraft:client,sophisticatedcore
@@ -213,6 +215,7 @@ class SharedJvmContractTest {
 			recipeviewer.transferRecipe|1|jei,minecraft:client
 			sable.assembleArea|1|devclientautomation:disposableRuntime,minecraft:client,sable
 			sable.assembleConnected|1|devclientautomation:disposableRuntime,minecraft:client,sable
+			screen.reinitialize|1|minecraft:client
 			storage.linkBlock|1|minecraft:client,sophisticatedstorage
 			storage.setBlockSlot|2|minecraft:client,sophisticatedstorage
 			world.removeSleepingBagSupport|1|minecraft:client,sophisticatedbackpacks
@@ -222,6 +225,7 @@ class SharedJvmContractTest {
 	private static final String CANONICAL_SUITE_TESTS = """
 			backpack-menu:gold-to-diamond-to-netherite-uses-real-workstations,iron-to-gold-to-diamond-uses-real-crafting-table,vanilla-workstation-actions-execute-with-valid-fixture,vanilla-workstation-actions-reject-invalid-context,vanilla-workstation-actions-cleanup-closes-screen,vanilla-workstation-harness-cleanup-restores-baseline,held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,creative-placement-preserves-oversized-stacks-with-spare-space,creative-placement-preserves-oversized-stacks-in-full-backpack,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta,tank-upgrade-bucket-processing-is-atomic-and-persistent
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-crafting-tweaks:crafting-menu-survives-reinitialize-reopen-and-disconnect,crafting-buttons-survive-toggle-reinitialize-and-reopen,crafting-tweaks-actions-live-contracts
 			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot,empty-inventory-interaction-takes-priority-over-sleeping-bag
 			backpack-filters:basic-filter-input-allow-diamond-block-redstone,advanced-filter-input-allow-diamond-block-redstone,basic-filter-output-block-redstone-allow-diamond,advanced-filter-output-block-redstone-allow-diamond
@@ -292,7 +296,8 @@ class SharedJvmContractTest {
 			assert.linkedBackpackTierUpgradeResult assert.linkedBackpackTierUpgradeDelivery assert.linkedItemContents assert.canonicalBackpackTemplate player.sendCommand assert.controllerSharedGroup fixture.controller.reload
 			fixture.chunk.reloadBlockEntities await.playerCraftingResult assert.doubleChest assert.packedDoubleChestDrop fixture.storage.createLockTool player.openInventory
 			fixture.player.setGameMode menu.clickPlayerInventorySlot menu.clickVanillaSlot menu.dragVanillaSlot assert.shulkerPreviewState assert.vanillaMenuSlot menu.clickStorageSlot menu.clickUpgradeSlot menu.openUpgradeTab
-			menu.setUpgradeTab menu.setCraftingRefill assert.upgradeSlot assert.movingMenuPresentation menu.clickSlot
+			menu.setUpgradeTab assert.craftingTweakButtons menu.clickCraftingTweakButton screen.reinitialize
+			menu.setCraftingRefill assert.upgradeSlot assert.movingMenuPresentation menu.clickSlot
 			menu.quickMovePlayerInventorySlot menu.quickMoveBackpackStorageSlot menu.close await.menuClosed
 			""";
 	private static final Set<String> REVISION_TWO = Set.of("assert.tank", "assert.inventoryCount", "assert.settingsSelection", "assert.menu",
@@ -306,8 +311,8 @@ class SharedJvmContractTest {
 	void allReturnsCanonicalActionMetadataInRegistrationOrder() {
 		Map<String, RegressionActionMetadata> all = new RegressionActionRegistry().all();
 
-		assertEquals(203, all.size());
-		assertEquals(203, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(206, all.size());
+		assertEquals(206, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(),
 				all.values().stream().sorted(java.util.Comparator.comparing(metadata -> metadata.id()))
 						.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
@@ -387,12 +392,12 @@ class SharedJvmContractTest {
 		JsonObject catalog = JsonParser.parseString(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites)).getAsJsonObject();
 		JsonObject actions = catalog.getAsJsonObject("actions");
 
-		assertEquals(41, suites.size());
-		assertEquals(359, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(42, suites.size());
+		assertEquals(362, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(e -> e.getAsString()).toList());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonObject("suiteTests").keySet().stream().toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\s+")), actions.keySet().stream().toList());
-		assertEquals(203, actions.size());
+		assertEquals(206, actions.size());
 		assertCatalogActionMetadata(actions);
 		assertEquals(3, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-jukebox-death").size());
 		assertEquals(20, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-menu").size());
