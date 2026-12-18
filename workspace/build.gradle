@@ -381,7 +381,10 @@ dependencies {
         runtimeOnly "curse.maven:flatcoloredblocks-238590:6293435"
         runtimeOnly "curse.maven:thirstwastaken-679270:6759289"
 
-        runtimeOnly "net.blay09.mods:trashslot-neoforge:${trashslot_version}"
+        runtimeOnly("net.blay09.mods:trashslot-neoforge:${trashslot_version}") {
+            // Balm is supplied above and bundles Kuma; avoid TrashSlot's unavailable snapshot dependencies.
+            transitive = false
+        }
         runtimeOnly "curse.maven:accessories-938917:${accessories_cf_file_id}"
         runtimeOnly "curse.maven:owolib-532610:${owolib_cf_file_id}"
         //runtimeOnly "curse.maven:accessoriescurioscompat-1005683:6631484"
