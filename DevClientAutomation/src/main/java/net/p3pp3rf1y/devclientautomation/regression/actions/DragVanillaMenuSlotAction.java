@@ -91,7 +91,7 @@ public final class DragVanillaMenuSlotAction extends TypedRegressionAction<DragV
 						double y = sourceY + (targetY - sourceY) * progress;
 						VirtualInputState.withModifiers(0, () -> VirtualInput.drag(screen, x, y, InputConstants.MOUSE_BUTTON_LEFT,
 								x - (sourceX + (targetX - sourceX) * previousProgress), y - (sourceY + (targetY - sourceY) * previousProgress)));
-						if (frame == arguments.frames() && screen.getHoveredSlot() != target) {
+						if (frame == arguments.frames() && screen.getRawHoveredSlot() != target) {
 							return failAndRelease("Virtual input did not hit drag target menu slot " + arguments.target());
 						}
 						return RegressionActionProgress.WAITING;

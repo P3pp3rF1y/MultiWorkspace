@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "suiteId": "fluid-orientation",
+  "requires": [],
+  "isolation": "testCell",
+  "tests": [
+    {
+      "id": "backpack-tank-gui-follows-loaded-fluid-tags",
+      "tags": ["fluid", "gui", "datapack"],
+      "timeoutTicks": 1200,
+      "steps": [
+        {"id":"survival","action":"fixture.player.setGameMode","args":{"mode":"survival"}},
+        {"id":"gaseous-backpack","action":"backpack.createInMainHand","args":{"tier":"iron"}},
+        {"id":"gaseous-tank","action":"fixture.backpack.setUpgrade","args":{"item":"sophisticatedbackpacks:tank_upgrade"}},
+        {"id":"gaseous-fill","action":"fixture.fillOrientationBackpack","args":{"gaseous":true}},
+        {"id":"gaseous-open","action":"player.useHeldItem"},
+        {"id":"gaseous-await","action":"await.menu","args":{"kind":"backpackItem"}},
+        {"id":"gaseous-bottom","action":"assert.fluidOrientation","args":{"view":"gui","probe":"gaseous"}},
+        {"id":"gaseous-close","action":"menu.close"},
+        {"id":"gaseous-closed","action":"await.menuClosed"},
+        {"id":"probe-backpack","action":"backpack.createInMainHand","args":{"tier":"iron"}},
+        {"id":"probe-tank","action":"fixture.backpack.setUpgrade","args":{"item":"sophisticatedbackpacks:tank_upgrade"}},
+        {"id":"probe-fill","action":"fixture.fillOrientationBackpack"},
+        {"id":"probe-open","action":"player.useHeldItem"},
+        {"id":"probe-await","action":"await.menu","args":{"kind":"backpackItem"}},
+        {"id":"before","action":"assert.fluidOrientation","args":{"view":"gui"}},
+        {"id":"enable","action":"fixture.fluidOrientationPack","args":{"tagged":true}},
+        {"id":"after","action":"assert.fluidOrientation","args":{"view":"gui","tagged":true}},
+        {"id":"disable","action":"fixture.fluidOrientationPack","args":{"tagged":false}},
+        {"id":"restored","action":"assert.fluidOrientation","args":{"view":"gui"}}
+      ]
+    },
+    {
+      "id": "placed-backpack-cached-mesh-follows-loaded-fluid-tags",
+      "tags": ["fluid", "mesh", "datapack"],
+      "timeoutTicks": 1200,
+      "steps": [
+        {"id":"survival","action":"fixture.player.setGameMode","args":{"mode":"survival"}},
+        {"id":"probe-backpack","action":"backpack.createInMainHand","args":{"tier":"iron"}},
+        {"id":"probe-tank","action":"fixture.backpack.setUpgrade","args":{"item":"sophisticatedbackpacks:tank_upgrade"}},
+        {"id":"probe-fill","action":"fixture.fillOrientationBackpack"},
+        {"id":"place","action":"backpack.placeHeld"},
+        {"id":"warm","action":"assert.fluidOrientation","args":{"view":"mesh"}},
+        {"id":"enable","action":"fixture.fluidOrientationPack","args":{"tagged":true}},
+        {"id":"after","action":"assert.fluidOrientation","args":{"view":"mesh","tagged":true}},
+        {"id":"disable","action":"fixture.fluidOrientationPack","args":{"tagged":false}},
+        {"id":"restored","action":"assert.fluidOrientation","args":{"view":"mesh"}}
+      ]
+    },
+    {
+      "id": "storage-tank-render-and-source-light-follow-loaded-fluid-tags",
+      "tags": ["fluid", "render", "lighting", "datapack"],
+      "timeoutTicks": 1600,
+      "steps": [
+        {"id":"survival","action":"fixture.player.setGameMode","args":{"mode":"survival"}},
+        {"id":"iron","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank","count":3}},
+        {"id":"base","action":"player.placeHeldBlock"},
+        {"id":"middle","action":"player.placeHeldBlock","args":{"offset":[0,1,0]}},
+        {"id":"top","action":"player.placeHeldBlock","args":{"offset":[0,2,0]}},
+        {"id":"column","action":"assert.tank","args":{"height":3}},
+        {"id":"camera","action":"assert.fluidOrientation","args":{"view":"tankCamera"}},
+        {"id":"empty","action":"assert.fluidOrientation","args":{"view":"tank","probe":"empty"}},
+        {"id":"gaseous-fill","action":"capability.tankFluid","args":{"fluid":"devclientautomation:gaseous_probe","named":true,"amount":20000}},
+        {"id":"gaseous-bottom","action":"assert.fluidOrientation","args":{"view":"tank","probe":"gaseous"}},
+        {"id":"gaseous-drain","action":"capability.tankFluid","args":{"fluid":"devclientautomation:gaseous_probe","named":true,"amount":20000,"drain":true}},
+        {"id":"probe-fill","action":"capability.tankFluid","args":{"fluid":"devclientautomation:orientation_probe","named":true,"amount":20000}},
+        {"id":"before","action":"assert.fluidOrientation","args":{"view":"tank"}},
+        {"id":"enable","action":"fixture.fluidOrientationPack","args":{"tagged":true}},
+        {"id":"after","action":"assert.fluidOrientation","args":{"view":"tank","tagged":true}},
+        {"id":"disable","action":"fixture.fluidOrientationPack","args":{"tagged":false}},
+        {"id":"restored","action":"assert.fluidOrientation","args":{"view":"tank"}}
+      ]
+    }
+  ]
+}

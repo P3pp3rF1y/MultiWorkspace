@@ -3,6 +3,7 @@ package net.p3pp3rf1y.devclientautomation.regression;
 import com.google.gson.JsonObject;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertBackpackAutomationExtractableAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertBackpackPickupAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertBackpackSlotReflowAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertCanonicalBackpackTemplateAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertCanonicalCapturedMobsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertChatCompletionAction;
@@ -10,7 +11,9 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertCompressionAct
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertControllerLinkGroupsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertControllerLinkLineAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertControllerSharedGroupAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertCraftingTweakButtonsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertDoubleChestAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertFluidOrientationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertHeldBackpackContentsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertHeldBackpackFilterAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertHeldBackpackJukeboxPlaybackAction;
@@ -18,6 +21,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertHeldBackpackSt
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryCountAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryInteractionCountAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryInteractionLayoutAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertItemActionsHighlightAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedBackpackHostAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedBackpackTierUpgradeDeliveryAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedBackpackTierUpgradeResultAction;
@@ -35,10 +39,12 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStorageC
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStoragePresentationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingTankAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertNestedMovingStorageIdentityAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertNoResultsRecolorAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPackedDoubleChestDropAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlacedBackpackContentsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerHealthAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertPlayerInventoryBaselineAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertReliquaryCuriosAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertRestockBarrelAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertSettingsSelectionAction;
@@ -68,6 +74,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.CaptureLinkedMenuRev
 import net.p3pp3rf1y.devclientautomation.regression.actions.CaptureNestedMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClearMainHandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickCapturedMobAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ClickCraftingTweakButtonAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickMenuSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickPlayerInventorySlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ClickSettingsControlAction;
@@ -95,6 +102,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.DragVanillaMenuSlotA
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionAutomationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ExerciseCompressionFrontAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.FillBackpackAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.FillOrientationBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.FixtureCompressionAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.FixtureInventoryInteractionSettingsAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.HoldRecoveredMovingStorageInnerAction;
@@ -125,6 +133,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionActionMeta
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueContract;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueStore;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionValueTypes;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ReinitializeScreenAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadChunkBlockEntitiesAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadFixtureControllerAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.ReloadMovingStorageAction;
@@ -140,6 +149,7 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.SendPlayerCommandAct
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetBackpackStorageSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetCraftingRefillAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetFixtureBlockAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.SetFluidOrientationPackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetHeldBackpackJukeboxDiscAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetHeldBackpackUpgradeAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.SetMovingJukeboxDiscAction;
@@ -417,7 +427,7 @@ public final class RegressionActionRegistry {
 		register(new AssertCompressionAction());
 		register(new ExerciseCompressionAutomationAction());
 		register(new ExerciseCompressionFrontAction());
-		// The 26.3 plain JVM test classpath lacks NeoForge's transaction context; load the profile only in the client.
+		// The plain JVM test classpath lacks NeoForge's transaction context. Load the profile only in the client.
 		register(new LazyOptionalRegressionAction("profile.storage.compression", "1", Set.of("minecraft:client", "sophisticatedstorage"),
 				"net.p3pp3rf1y.devclientautomation.regression.actions.ProfileCompressionAction", (args, description) -> {
 					LazyOptionalRegressionAction.requireOnly(args, Set.of("worldBatch"), description);
@@ -523,9 +533,19 @@ public final class RegressionActionRegistry {
 		register(new AssertShulkerPreviewStateAction());
 		register(new AssertVanillaMenuSlotAction());
 		register(new ClickStorageMenuSlotAction());
+		register(new AssertBackpackSlotReflowAction());
+		register(new AssertFluidOrientationAction());
+		register(new FillOrientationBackpackAction());
+		register(new SetFluidOrientationPackAction());
+		register(new AssertReliquaryCuriosAction());
+		register(new AssertNoResultsRecolorAction());
+		register(new AssertItemActionsHighlightAction());
 		register(new ClickUpgradeSlotAction());
 		register(new OpenUpgradeTabAction());
 		register(new SetUpgradeTabAction());
+		register(new AssertCraftingTweakButtonsAction());
+		register(new ClickCraftingTweakButtonAction());
+		register(new ReinitializeScreenAction());
 		register(new SetCraftingRefillAction());
 		register(new AssertUpgradeSlotAction());
 		register(new AssertMovingMenuPresentationAction());

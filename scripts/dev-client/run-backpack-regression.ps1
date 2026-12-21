@@ -6,10 +6,33 @@ param(
     [string]$Suite = "sophisticatedbackpacks",
     [int]$TimeoutSeconds = 360,
     [switch]$NoStartClient,
-    [switch]$MinimalRuntime
+    [switch]$MinimalRuntime,
+    [switch]$CuriosRuntime,
+    [string]$DisposableRuntimeDirectory
 )
 
 $ErrorActionPreference = "Stop"
+if ($CuriosRuntime) {
+    if ($Suite -cne 'sophisticatedbackpacks-curios-access' -or $Loader -ne 'neoforge' -or -not $MinimalRuntime -or
+            $PSBoundParameters.ContainsKey('BaseUrl') -or $PSBoundParameters.ContainsKey('NoStartClient') -or
+            -not [IO.Path]::IsPathFullyQualified($DisposableRuntimeDirectory) -or
+            (Test-Path -LiteralPath $DisposableRuntimeDirectory) -or
+            $env:DEV_CLIENT_VALIDATION_RUN_DIRECTORY -or $env:DEV_CLIENT_VALIDATION_INIT_SCRIPT) {
+        throw 'CuriosRuntime requires the canonical backpack suite in a fresh owned minimal NeoForge runtime.'
+    }
+    $strictSuitePath = Join-Path $PSScriptRoot 'backpack-suites/sophisticatedbackpacks-curios-access.json'
+    $strictSuite = Get-Content -LiteralPath $strictSuitePath -Raw | ConvertFrom-Json
+    if ($strictSuite.name -cne 'sophisticatedbackpacks-curios-access' -or
+            $strictSuite.tests -isnot [array] -or $strictSuite.tests.Count -ne 1 -or
+            @($strictSuite.tests[0].PSObject.Properties).Count -ne 2 -or
+            $strictSuite.tests[0].name -cne 'curios_backpack_opens_and_retains_state' -or
+            $strictSuite.tests[0].type -cne 'curiosAccessRegressionSuite') {
+        throw 'CuriosRuntime requires the maintained single-step backpack suite.'
+    }
+    . "$PSScriptRoot/client-lifecycle.ps1"
+} elseif ($PSBoundParameters.ContainsKey('DisposableRuntimeDirectory')) {
+    throw 'DisposableRuntimeDirectory is supported by this wrapper only with CuriosRuntime.'
+}
 
 function Assert-True {
     param(
@@ -61,10 +84,15 @@ function Start-AutomationClient {
     if ($MinimalRuntime) {
         $readyArgs.MinimalRuntime = $true
     }
+    if ($CuriosRuntime) {
+        $readyArgs.CuriosRuntime = $true
+        $readyArgs.DisposableRuntimeDirectory = $DisposableRuntimeDirectory
+    }
     $ready = & "$PSScriptRoot\start-and-ready.ps1" @readyArgs
     $script:BaseUrl = $ready.baseUrl
     $script:clientProcessId = $ready.processId
     $script:startedClient = $true
+    if ($CuriosRuntime) { $script:curiosOwnership = $ready.ownership }
 }
 
 function Wait-AutomationClientStopped {
@@ -159,6 +187,9 @@ function Run-MountedLinkedStorageReloadRegression {
 }
 
 $startedClient = $false
+$curiosOwnership = $null
+$failure = $null
+$product = $null
 
 try {
     if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
@@ -167,9 +198,11 @@ try {
     }
 
     & "$PSScriptRoot\assert-background-input.ps1" -BaseUrl $BaseUrl
-    $suitePath = Get-SuitePath -SuiteName $Suite
-    Assert-True (Test-Path $suitePath) "Backpack regression suite not found: $suitePath"
-    $suiteData = Get-Content $suitePath -Raw | ConvertFrom-Json
+    $suiteData = if ($CuriosRuntime) { $strictSuite } else {
+        $suitePath = Get-SuitePath -SuiteName $Suite
+        Assert-True (Test-Path $suitePath) "Backpack regression suite not found: $suitePath"
+        Get-Content $suitePath -Raw | ConvertFrom-Json
+    }
 
     $state = Invoke-BridgeJson -Method Get -Path "/state"
     Assert-True $state.playerLoaded "Dev client world is not loaded."
@@ -208,7 +241,21 @@ try {
                 $result = Invoke-BridgeJson -Method Post -Path "/backpack/access-regression"
             }
             "curiosAccessRegressionSuite" {
-                $result = Invoke-BridgeJson -Method Post -Path "/backpack/curios-access-regression"
+                if ($CuriosRuntime) {
+                    $result = Invoke-BridgeJson -Method Post -Path "/backpack/curios-access-regression" -Body @{ strictCuriosRuntime = $true }
+                    foreach ($name in 'ok','available','opened','dataPreserved','preExistingBackSlot') {
+                        Assert-True ($result.$name -is [bool] -and $result.$name) "Strict Curios backpack proof lacks true ${name}: $($result | ConvertTo-Json -Compress)"
+                    }
+                    Assert-True ($result.skipped -is [bool] -and -not $result.skipped -and
+                        $result.curiosVersion -ceq '18.0.0-beta.2+26.4' -and $result.selectedSlotId -ceq 'back' -and
+                        $result.selectedSlotIndex -is [long] -and $result.selectedSlotIndex -eq 0 -and
+                        $result.clientPickupSlot.inventory -ceq 'curios' -and $result.clientPickupSlot.identifier -ceq 'back' -and
+                        $result.clientPickupSlot.slot -is [long] -and $result.clientPickupSlot.slot -eq 0 -and
+                        $result.clientPickupSlot.playerId -ceq $result.serverPlayerId -and
+                        $result.serverPlayerId -match '\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z') 'Strict Curios backpack proof has an invalid version or logical pickup slot.'
+                } else {
+                    $result = Invoke-BridgeJson -Method Post -Path "/backpack/curios-access-regression"
+                }
             }
             "magnetRegressionSuite" {
                 $setup = Invoke-BridgeJson -Method Post -Path "/backpack/magnet-regression/setup" -Body $test
@@ -240,16 +287,44 @@ try {
         Write-Host "PASS $($test.name)"
     }
 
-    [pscustomobject]@{
+    $product = [pscustomobject]@{
         ok = $true
         suite = $suiteData.name
         baseUrl = $BaseUrl
         passed = $results.Count
         results = $results
     }
+    if (-not $CuriosRuntime) { $product }
+} catch {
+    if (-not $CuriosRuntime) { throw }
+    $failure = $_
 } finally {
-    if ($startedClient) {
+    if ($startedClient -and $CuriosRuntime) {
+        $cleanupErrors = @()
+        try {
+            $client = if ($curiosOwnership) { Get-OwnedClientProcess $curiosOwnership.processId $curiosOwnership.processStartedAtUtc }
+            Assert-True ($null -ne $client -and $curiosOwnership.baseUrl -ceq $BaseUrl) 'Strict Curios shutdown requires a live, verified owned client.'
+            $null = $client.Handle
+            $stop = Invoke-BridgeJson -Method Post -Path '/client/stop' -Body @{}
+            Assert-True ($stop.ok -is [bool] -and $stop.ok -and $stop.stopping -is [bool] -and $stop.stopping) 'Strict Curios client stop was not acknowledged.'
+            Assert-True ($client.WaitForExit($TimeoutSeconds * 1000) -and $client.ExitCode -eq 0) 'Strict Curios client did not exit normally.'
+        } catch { $cleanupErrors += $_.Exception.Message }
+        try {
+            $lifecycle = Stop-OwnedClient -Ownership $curiosOwnership -WaitForRegression:$false -TimeoutSeconds $TimeoutSeconds
+            Assert-True ($lifecycle.ok -is [bool] -and $lifecycle.ok -and $lifecycle.forced -is [bool] -and -not $lifecycle.forced -and
+                $lifecycle.status -ceq 'stopped' -and -not $lifecycle.cancellationRequested -and
+                @($lifecycle.errors).Count -eq 0 -and @($lifecycle.diagnostics).Count -eq 0) "Strict Curios cleanup failed or was forced: $($lifecycle.errors -join '; ')"
+            if ($null -ne $product) { $product | Add-Member -NotePropertyName lifecycle -NotePropertyValue $lifecycle }
+        } catch { $cleanupErrors += $_.Exception.Message }
+        if ($cleanupErrors.Count) {
+            $failure = @($failure, ($cleanupErrors -join '; ')) | Where-Object { $_ } | Join-String -Separator '; '
+        }
+    } elseif ($startedClient) {
         Stop-AutomationClient
         Wait-AutomationClientStopped
     }
+}
+if ($CuriosRuntime) {
+    if ($failure) { throw $failure }
+    $product
 }

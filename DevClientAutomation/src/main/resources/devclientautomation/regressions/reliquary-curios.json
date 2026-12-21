@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "suiteId": "reliquary-curios",
+  "requires": ["reliquary", "curios"],
+  "isolation": "testCell",
+  "tests": [
+    {
+      "id": "capabilities-and-worn-cloak",
+      "tags": ["reliquary", "curios"],
+      "timeoutTicks": 300,
+      "steps": [
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "capabilities-and-worn-cloak", "action": "assert.reliquaryCurios"}
+      ]
+    }
+  ]
+}

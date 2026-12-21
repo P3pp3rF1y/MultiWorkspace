@@ -28,6 +28,7 @@ public final class RegressionExecutionContext {
 	private final Map<String, Object> diagnostics;
 	private final RegressionValueStore values = new RegressionValueStore();
 	private final Map<String, Runnable> clientRestorations = new LinkedHashMap<>();
+	private CompletableFuture<Void> serverMutation = CompletableFuture.completedFuture(null);
 
 	/** Register before changing client state so failure and cancellation restore it too. */
 	public void registerClientRestoration(String key, Runnable restoration) {
@@ -131,6 +132,18 @@ public final class RegressionExecutionContext {
 			task.accept(player);
 			return null;
 		});
+	}
+
+	/** Track a mutation that can pump the server task queue before returning. */
+	public CompletableFuture<Void> onServerMutation(Consumer<ServerPlayer> task) {
+		serverMutation = onServer(task);
+		return serverMutation;
+	}
+
+	public CompletableFuture<Void> onServerAfterMutation(Consumer<ServerPlayer> task) {
+		// Defer submission, not execution on the server: a reload can run queued tasks reentrantly.
+		// Also run cleanup after a failed mutation, which may have changed state before failing.
+		return serverMutation.handle((ignored, failure) -> (Void) null).thenComposeAsync(ignored -> onServer(task), minecraft());
 	}
 
 	public <T> CompletableFuture<T> onServerResult(Function<ServerPlayer, T> task) {

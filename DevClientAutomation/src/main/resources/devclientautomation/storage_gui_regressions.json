@@ -107,7 +107,10 @@
       "actions": [
         { "type": "assertMenuSlotLayout" },
         { "type": "clickSlot", "slot": { "area": "player", "index": 0 }, "button": "right" },
+        { "type": "assertCarriedStack", "item": "minecraft:coal", "count": 1 },
+        { "type": "assertSlotContents", "slot": { "area": "player", "index": 0 }, "item": "minecraft:coal", "count": 1 },
         { "type": "clickSlot", "slot": { "area": "storage", "index": 1 }, "button": "right" },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 1 }, "item": "minecraft:coal", "count": 1 },
         { "type": "assertCarriedEmpty" },
         { "type": "clickSlot", "slot": { "area": "storage", "index": 0 }, "button": "right" },
         { "type": "clickSlot", "slot": { "area": "player", "index": 2 }, "button": "right" },
@@ -167,6 +170,11 @@
           { "area": "storage", "index": 5 },
           { "area": "player", "index": 3 }
         ] },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 3 }, "item": "minecraft:andesite", "count": 3 },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 4 }, "item": "minecraft:andesite", "count": 3 },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 5 }, "item": "minecraft:andesite", "count": 3 },
+        { "type": "assertSlotContents", "slot": { "area": "player", "index": 3 }, "item": "minecraft:andesite", "count": 3 },
+        { "type": "assertCarriedEmpty" },
         { "type": "assertMenuSlotLayout" }
       ]
     },
@@ -180,6 +188,10 @@
           { "area": "storage", "index": 7 },
           { "area": "player", "index": 4 }
         ] },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 6 }, "item": "minecraft:diorite", "count": 1 },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 7 }, "item": "minecraft:diorite", "count": 1 },
+        { "type": "assertSlotContents", "slot": { "area": "player", "index": 4 }, "item": "minecraft:diorite", "count": 1 },
+        { "type": "assertCarriedStack", "item": "minecraft:diorite", "count": 5 },
         { "type": "assertMenuSlotLayout" }
       ]
     },
@@ -269,6 +281,10 @@
           { "area": "upgrade", "index": 1 },
           { "area": "storage", "index": 0 }
         ] },
+        { "type": "assertSlotContents", "slot": { "area": "upgrade", "index": 0 }, "item": "sophisticatedbackpacks:stack_upgrade_tier_1", "count": 1 },
+        { "type": "assertSlotContents", "slot": { "area": "upgrade", "index": 1 } },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 0 }, "item": "minecraft:dirt", "count": 6 },
+        { "type": "assertCarriedEmpty" },
         { "type": "assertMenuSlotLayout" }
       ]
     },
@@ -320,6 +336,8 @@
           { "area": "upgradeTab", "upgradeSlot": 0, "index": 1 },
           { "area": "storage", "index": 1 }
         ] },
+        { "type": "assertSlotContents", "slot": { "area": "storage", "index": 1 }, "item": "minecraft:coal", "count": 8 },
+        { "type": "assertCarriedEmpty" },
         { "type": "assertMenuSlotLayout" }
       ]
     },

@@ -56,9 +56,15 @@ public final class ClickStorageMenuSlotAction extends TypedRegressionAction<Clic
 				String slotBefore = menu.getSlot(slot).getItem().toString();
 				String cursorBefore = menu.getCarried().toString();
 				Slot target = menu.getSlot(slot);
-				VirtualInput.moveToSlot(screen, slot);
-				if (!VirtualInput.click(screen, screen.getLeftPos() + target.x + 8, screen.getTopPos() + target.y + 8, InputConstants.MOUSE_BUTTON_LEFT,
-						arguments.click().equals("quickMove") ? InputConstants.MOD_SHIFT : 0)) {
+				int x = screen.getLeftPos() + target.x + 8;
+				int y = screen.getTopPos() + target.y + 8;
+				VirtualInput.movePointer(x, y);
+				Slot hovered = screen.getRawHoveredSlot();
+				if (hovered != target) {
+					return fail("Virtual input did not hit menu slot " + slot + " at " + x + "," + y + " in " + screen.width + "x" + screen.height + " (active="
+							+ target.isActive() + ", hovered=" + (hovered == null ? "none" : hovered.index) + ")");
+				}
+				if (!VirtualInput.click(screen, x, y, InputConstants.MOUSE_BUTTON_LEFT, arguments.click().equals("quickMove") ? InputConstants.MOD_SHIFT : 0)) {
 					return fail("Storage slot click was not handled by the screen");
 				}
 				observe(Map.of("menuId", menu.containerId, "slot", slot, "area", arguments.area(), "inventorySlot", arguments.slot(), "click",

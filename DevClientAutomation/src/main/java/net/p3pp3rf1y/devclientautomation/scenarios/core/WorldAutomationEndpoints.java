@@ -273,7 +273,8 @@ public final class WorldAutomationEndpoints {
 			return false;
 		}
 		for (GuiEventListener child : screen.children()) {
-			if (child instanceof AbstractWidget widget && widget.visible && widget.active && widget.getMessage().getString().equals("I know what I'm doing!")) {
+			if (child instanceof AbstractWidget widget && widget.isVisible() && widget.active
+					&& widget.getMessage().getString().equals("I know what I'm doing!")) {
 				double x = widget.getX() + widget.getWidth() / 2.0;
 				double y = widget.getY() + widget.getHeight() / 2.0;
 				MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));

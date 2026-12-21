@@ -48,7 +48,7 @@ class RegressionResultModelTest {
 			assertEquals(golden.skipped(), cases.stream().filter(c -> c.junitElement().equals("skipped")).count(), golden.name());
 			assertEquals(1, cases.stream().filter(c -> c.role().equals("scenario")).count(), golden.name());
 		}
-		Path directory = Path.of("build/reports/regression-result-model");
+		Path directory = Path.of(System.getProperty("devclientautomation.testProjectDirectory", "."), "build/reports/regression-result-model");
 		Files.createDirectories(directory);
 		Files.writeString(directory.resolve("goldens.json"), new GsonBuilder().setPrettyPrinting().create().toJson(goldens));
 	}
@@ -112,7 +112,7 @@ class RegressionResultModelTest {
 			}
 			statuses.add(status);
 		}
-		Path directory = Path.of("build/reports/regression-result-model");
+		Path directory = Path.of(System.getProperty("devclientautomation.testProjectDirectory", "."), "build/reports/regression-result-model");
 		Files.createDirectories(directory);
 		Files.writeString(directory.resolve("controller.json"), new GsonBuilder().setPrettyPrinting().create().toJson(statuses));
 	}

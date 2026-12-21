@@ -36,9 +36,9 @@ public final class FixtureInventoryInteractionSettingsAction extends TypedRegres
 					editorField.setAccessible(true);
 					Object editor = editorField.get(injector);
 					Map<ModConfigSpec.ConfigValue<List<? extends String>>, List<? extends String>> originals = new LinkedHashMap<>();
-					for (String name : List.of("includeScreenClasses", "excludeScreenClasses", "includeContainerScreenClasses", "excludeContainerScreenClasses",
-							"includeTransferScreenClasses", "excludeTransferScreenClasses", "includePlayerSortScreenClasses", "excludePlayerSortScreenClasses",
-							"anchorOffsetOverrides", "playerOffsetOverrides", "playerSortOffsetOverrides")) {
+					for (String name : List.of("includeContainerScreenClasses", "excludeContainerScreenClasses", "includeTransferScreenClasses",
+							"excludeTransferScreenClasses", "includePlayerSortScreenClasses", "excludePlayerSortScreenClasses", "anchorOffsetOverrides",
+							"playerOffsetOverrides", "playerSortOffsetOverrides")) {
 						@SuppressWarnings("unchecked")
 						ModConfigSpec.ConfigValue<List<? extends String>> value = (ModConfigSpec.ConfigValue<List<? extends String>>) client.getClass()
 								.getField(name).get(client);

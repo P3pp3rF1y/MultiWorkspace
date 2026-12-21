@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RegressionMutationJournalBlockStateContractTest {
 	@Test
 	void retainedBlockSnapshotUsesMinecraft263StateIdForValidationAndRestore() throws IOException {
-		String journal = Files.readString(Path.of("src/main/java/net/p3pp3rf1y/devclientautomation/regression/actions/RegressionMutationJournal.java"));
+		String journal = Files.readString(Path.of(System.getProperty("devclientautomation.testProjectDirectory", "."),
+				"src/main/java/net/p3pp3rf1y/devclientautomation/regression/actions/RegressionMutationJournal.java"));
 		assertTrue(journal.contains("entry.put(\"state\", NbtUtils.writeBlockState(level.getBlockState(pos)))"));
 		assertTrue(journal.contains("CompoundTag originalState = entry.getCompoundOrEmpty(\"state\");"));
 		assertTrue(journal.contains("String blockId = originalState.getStringOr(\"id\", \"\");"));

@@ -250,15 +250,18 @@ public final class StorageLinkedStorageRegression {
 			LinkedStorageEndpointData secondaryEndpoint = requireEndpoint(secondary, "secondary limited barrel");
 			require(primaryEndpoint.groupId().equals(secondaryEndpoint.groupId()) && hasLimitedRenderProjection(primary)
 					&& hasLimitedRenderProjection(secondary), "Linked limited barrels did not project canonical render data before reload");
-			return "{\"ok\":true,\"groupId\":\"" + primaryEndpoint.groupId() + "\",\"primaryEndpointId\":\"" + primaryEndpoint.endpointId()
-					+ "\",\"secondaryEndpointId\":\"" + secondaryEndpoint.endpointId() + "\"}";
+			return linkedLimitedReloadSetupResponse(primaryEndpoint.groupId(), primaryEndpoint.endpointId(), secondaryEndpoint.endpointId(), primaryPos);
 		});
 	}
 
-	public static String linkedLimitedBarrelReloadProjectionStatus(UUID groupId) {
+	static String linkedLimitedReloadSetupResponse(UUID groupId, UUID primaryEndpointId, UUID secondaryEndpointId, BlockPos primaryPos) {
+		return "{\"ok\":true,\"groupId\":\"" + groupId + "\",\"primaryEndpointId\":\"" + primaryEndpointId + "\",\"secondaryEndpointId\":\""
+				+ secondaryEndpointId + "\",\"primaryPos\":{\"x\":" + primaryPos.getX() + ",\"y\":" + primaryPos.getY() + ",\"z\":" + primaryPos.getZ() + "}}";
+	}
+
+	public static String linkedLimitedBarrelReloadProjectionStatus(UUID groupId, BlockPos primaryPos) {
 		AutomationRuntime.runOnServer(player -> {
 			ServerLevel level = player.level();
-			BlockPos primaryPos = limitedPrimaryPos(player);
 			LimitedBarrelBlockEntity primary = getLimitedBarrel(level, primaryPos);
 			LimitedBarrelBlockEntity secondary = getLimitedBarrel(level, primaryPos.east(3));
 			require(groupId.equals(requireEndpoint(primary, "reloaded primary limited barrel").groupId())
@@ -268,7 +271,7 @@ public final class StorageLinkedStorageRegression {
 			WorldHelper.notifyBlockUpdate(secondary);
 			return true;
 		});
-		waitForClientLimitedRenderProjection(groupId);
+		waitForClientLimitedRenderProjection(primaryPos);
 		return "{\"ok\":true,\"clientDisplayItems\":true,\"clientCounts\":true,\"clientFillLevels\":true}";
 	}
 
@@ -403,7 +406,7 @@ public final class StorageLinkedStorageRegression {
 			require(primary == (expectedRole == LinkedStorageEndpointRole.PRIMARY), "Linked storage menu endpoint did not have expected authoritative "
 					+ expectedRole + " role: " + describeServerLinkedStorageMenu(player, fixture, pos));
 			require(player.openMenu(new SophisticatedMenuProvider((windowId, inventory, menuPlayer) -> new StorageContainerMenu(windowId, menuPlayer, pos),
-					storage.getMenuDisplayName(), false), buffer -> StorageContainerMenu.writeMenuData(buffer, player, pos)).isPresent(),
+					storage.getMenuDisplayName(), false, buffer -> StorageContainerMenu.writeMenuData(buffer, player, pos))).isPresent(),
 					"Could not open linked storage menu");
 			require(player.containerMenu instanceof StorageContainerMenu menu && menu.getBlockPosition().equals(Optional.of(pos))
 					&& menu.getNumberOfStorageInventorySlots() == fixture.profile().inventorySlots()
@@ -593,10 +596,8 @@ public final class StorageLinkedStorageRegression {
 			AutomationRuntime.runOnServer(player -> {
 				ChestBlockEntity expanded = getChest(player.level(), fixture.primaryPos());
 				require(player
-						.openMenu(
-								new SophisticatedMenuProvider((id, inventory, menuPlayer) -> new StorageContainerMenu(id, menuPlayer, fixture.primaryPos()),
-										expanded.getMenuDisplayName(), false),
-								buffer -> StorageContainerMenu.writeMenuData(buffer, player, fixture.primaryPos()))
+						.openMenu(new SophisticatedMenuProvider((id, inventory, menuPlayer) -> new StorageContainerMenu(id, menuPlayer, fixture.primaryPos()),
+								expanded.getMenuDisplayName(), false, buffer -> StorageContainerMenu.writeMenuData(buffer, player, fixture.primaryPos())))
 						.isPresent(), "Could not reopen expanded linked primary");
 				return true;
 			});
@@ -666,10 +667,8 @@ public final class StorageLinkedStorageRegression {
 			AutomationRuntime.runOnServer(player -> {
 				LimitedBarrelBlockEntity secondary = getLimitedBarrel(player.level(), fixture.secondaryPos());
 				require(player
-						.openMenu(
-								new SophisticatedMenuProvider((id, inventory, menuPlayer) -> new StorageContainerMenu(id, menuPlayer, fixture.secondaryPos()),
-										secondary.getMenuDisplayName(), false),
-								buffer -> StorageContainerMenu.writeMenuData(buffer, player, fixture.secondaryPos()))
+						.openMenu(new SophisticatedMenuProvider((id, inventory, menuPlayer) -> new StorageContainerMenu(id, menuPlayer, fixture.secondaryPos()),
+								secondary.getMenuDisplayName(), false, buffer -> StorageContainerMenu.writeMenuData(buffer, player, fixture.secondaryPos())))
 						.isPresent(), "Could not open secondary memory menu");
 				return true;
 			});
@@ -1118,7 +1117,7 @@ public final class StorageLinkedStorageRegression {
 					&& secondaryEndpoint.equals(requireEndpoint(getChest(level, secondaryLeft), "split secondary chest")),
 					"Replacing a secondary double-chest half did not retain its endpoint");
 			runUnnamedSecondaryDoubleChestMainBreak(level, player, primaryLeft.south(6));
-			runSecondaryDoubleChestBreak(level, player, primaryLeft.east(4).south(6), Direction.WEST, false);
+			runSecondaryDoubleChestBreak(level, player, primaryLeft.east(9).south(6), Direction.WEST, false);
 		} finally {
 			player.setGameMode(gameType);
 			player.setItemInHand(InteractionHand.MAIN_HAND, originalHand);
@@ -1195,6 +1194,10 @@ public final class StorageLinkedStorageRegression {
 		canonicalInventory.saveInventory();
 		LinkedStorageEndpointData endpoint = requireEndpoint(secondary, "secondary chest before break lifecycle");
 		placeBlockWithItem(level, player, addedPos, ModBlocks.CHEST_ITEM.get(), false);
+		require(isDoubleChest(level, addedPos, secondaryPos)
+				&& endpoint.equals(requireEndpoint(getChest(level, secondaryPos), "secondary double-chest main before break")) && getChest(level, secondaryPos)
+						.getStorageWrapper().getLinkedStorageEndpointRole().filter(LinkedStorageEndpointRole.SECONDARY::equals).isPresent(),
+				"Secondary double-chest break fixture did not form a pair with the expected secondary endpoint on its main half");
 		ChestBlockEntity main = getChest(level, secondaryPos).isMainChest() ? getChest(level, secondaryPos) : getChest(level, addedPos);
 		BlockPos brokenPos = breakMain ? main.getBlockPos() : main.getBlockPos().equals(secondaryPos) ? addedPos : secondaryPos;
 		BlockPos remainingPos = brokenPos.equals(secondaryPos) ? addedPos : secondaryPos;
@@ -1274,6 +1277,7 @@ public final class StorageLinkedStorageRegression {
 		ItemStack originalHand = player.getMainHandItem().copy();
 		clearArea(level, primaryPos, 2);
 		try {
+			level.setBlock(secondaryPos, Blocks.AIR.defaultBlockState(), 3);
 			placeBlockWithItem(level, player, primaryPos, ModBlocks.BARREL_ITEM.get());
 			placeBlockWithItem(level, player, secondaryPos, ModBlocks.BARREL_ITEM.get());
 			BarrelBlockEntity primary = getBarrel(level, primaryPos);
@@ -1300,6 +1304,7 @@ public final class StorageLinkedStorageRegression {
 			player.setGameMode(gameType);
 			player.setItemInHand(InteractionHand.MAIN_HAND, originalHand);
 			clearArea(level, primaryPos, 2);
+			level.setBlock(secondaryPos, Blocks.AIR.defaultBlockState(), 3);
 		}
 	}
 
@@ -1310,6 +1315,7 @@ public final class StorageLinkedStorageRegression {
 		GameType gameType = player.gameMode.getGameModeForPlayer();
 		clearArea(level, primaryPos, 2);
 		try {
+			level.setBlock(secondaryPos, Blocks.AIR.defaultBlockState(), 3);
 			placeBlockWithItem(level, player, primaryPos, ModBlocks.BARREL_ITEM.get());
 			placeBlockWithItem(level, player, secondaryPos, ModBlocks.BARREL_ITEM.get());
 			BarrelBlockEntity primary = getBarrel(level, primaryPos);
@@ -1343,6 +1349,7 @@ public final class StorageLinkedStorageRegression {
 		} finally {
 			player.setGameMode(gameType);
 			clearArea(level, primaryPos, 2);
+			level.setBlock(secondaryPos, Blocks.AIR.defaultBlockState(), 3);
 		}
 	}
 
@@ -1350,8 +1357,13 @@ public final class StorageLinkedStorageRegression {
 		ItemStack linker = new ItemStack(ENDER_LINKER.get(), 2);
 		require(LinkedStorageService.linkWithResult(level, player.getUUID(), linker, primary) == LinkedStorageService.LinkResult.SUCCESS,
 				"Could not create a linked storage group");
-		require(LinkedStorageService.linkWithResult(level, player.getUUID(), linker, secondary) == LinkedStorageService.LinkResult.SUCCESS,
-				"Could not add storage to a linked storage group");
+		LinkedStorageService.LinkResult secondaryResult = LinkedStorageService.linkWithResult(level, player.getUUID(), linker, secondary);
+		if (secondaryResult != LinkedStorageService.LinkResult.SUCCESS) {
+			LinkedStorageEndpointData endpoint = secondary.getLinkedStorageEndpointData();
+			throw new IllegalStateException("Could not add storage to a linked storage group: result=" + secondaryResult + ", primaryPos="
+					+ primary.getBlockPos() + ", secondaryPos=" + secondary.getBlockPos()
+					+ (endpoint == null ? "" : ", secondaryEndpointId=" + endpoint.endpointId() + ", secondaryGroupId=" + endpoint.groupId()));
+		}
 		require(requireEndpoint(primary, "primary").groupId().equals(requireEndpoint(secondary, "secondary").groupId()),
 				"Linked storage endpoints did not share a group");
 	}
@@ -1376,10 +1388,10 @@ public final class StorageLinkedStorageRegression {
 		}
 	}
 
-	private static void waitForClientLimitedRenderProjection(UUID groupId) {
+	private static void waitForClientLimitedRenderProjection(BlockPos primaryPos) {
 		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 		do {
-			if (AutomationRuntime.runOnClient(() -> hasClientLimitedRenderProjection(groupId))) {
+			if (AutomationRuntime.runOnClient(() -> hasClientLimitedRenderProjection(primaryPos))) {
 				return;
 			}
 			try {
@@ -1392,12 +1404,11 @@ public final class StorageLinkedStorageRegression {
 		throw new IllegalStateException("Timed out waiting for linked limited barrel client render projection");
 	}
 
-	private static boolean hasClientLimitedRenderProjection(UUID groupId) {
+	private static boolean hasClientLimitedRenderProjection(BlockPos primaryPos) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.level == null || minecraft.player == null) {
 			return false;
 		}
-		BlockPos primaryPos = limitedPrimaryPos(minecraft.player);
 		return minecraft.level.getBlockEntity(primaryPos) instanceof LimitedBarrelBlockEntity primary
 				&& minecraft.level.getBlockEntity(primaryPos.east(3)) instanceof LimitedBarrelBlockEntity secondary && hasLimitedRenderProjection(primary)
 				&& hasLimitedRenderProjection(secondary);

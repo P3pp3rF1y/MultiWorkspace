@@ -540,7 +540,7 @@ public final class RegressionCoordinator {
 				return;
 			}
 			cleanupStartedNanos = System.nanoTime();
-			cleanupFuture = executionContext.onServer(player -> {
+			cleanupFuture = executionContext.onServerAfterMutation(player -> {
 				player.setShiftKeyDown(false);
 				if (forcedCleanupFailure) {
 					throw new IllegalStateException("Injected cleanup failure");

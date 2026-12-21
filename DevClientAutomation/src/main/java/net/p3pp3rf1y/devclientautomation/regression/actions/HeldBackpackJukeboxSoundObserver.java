@@ -52,7 +52,7 @@ final class HeldBackpackJukeboxSoundObserver implements SoundEventListener {
 	}
 
 	@Override
-	public void onPlaySound(SoundInstance sound, WeighedSoundEvents soundEvent, float range) {
+	public void onPlaySound(SoundInstance sound, WeighedSoundEvents soundEvent, float range, boolean soundEngineLoaded) {
 		if (!sound.getIdentifier().equals(expectedSound) || sound.getSource() != SoundSource.RECORDS) {
 			return;
 		}

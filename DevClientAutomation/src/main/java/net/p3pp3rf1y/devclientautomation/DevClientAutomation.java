@@ -23,7 +23,7 @@ import java.nio.charset.StandardCharsets;
 public final class DevClientAutomation {
 	public static final String MOD_ID = "devclientautomation";
 	public static final String LOADER = "neoforge";
-	public static final String MINECRAFT_VERSION = "26.3";
+	public static final String MINECRAFT_VERSION = "26.4";
 	private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	private static AutomationServer server;
 

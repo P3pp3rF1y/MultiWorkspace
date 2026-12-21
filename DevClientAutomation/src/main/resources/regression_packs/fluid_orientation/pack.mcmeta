@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Dev regression fluid orientation",
+    "min_format": [129, 0],
+    "max_format": [129, 0]
+  }
+}

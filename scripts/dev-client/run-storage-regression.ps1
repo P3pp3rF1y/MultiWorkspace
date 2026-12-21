@@ -89,7 +89,7 @@ function Run-LinkedLimitedReloadProjectionRegression {
     Wait-AutomationClientStopped
     Start-AutomationClient
 
-    $status = Invoke-BridgeJson -Method Post -Path "/storage/linked-limited-reload/status" -Body @{ groupId = $setup.groupId }
+    $status = Invoke-BridgeJson -Method Post -Path "/storage/linked-limited-reload/status" -Body @{ groupId = $setup.groupId; primaryPos = $setup.primaryPos }
     Assert-True $status.ok "Linked limited-barrel render projection did not survive restart: $($status | ConvertTo-Json -Compress)"
     Assert-True ($status.clientDisplayItems -and $status.clientCounts -and $status.clientFillLevels) "Reloaded linked limited barrels did not project all render state to the client."
     return $status

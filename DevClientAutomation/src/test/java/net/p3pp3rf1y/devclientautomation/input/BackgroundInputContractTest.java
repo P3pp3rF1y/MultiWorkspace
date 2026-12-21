@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,8 +66,8 @@ class BackgroundInputContractTest {
 
 	@Test
 	void virtualModifiersMixinOverridesOnlyActiveMinecraftModifierQueries() throws IOException {
-		String mixin = Files.readString(Path.of("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/VirtualModifiersMixin.java"));
-		String registration = Files.readString(Path.of("src/main/resources/devclientautomation.mixins.json"));
+		String mixin = Files.readString(projectPath("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/VirtualModifiersMixin.java"));
+		String registration = Files.readString(projectPath("src/main/resources/devclientautomation.mixins.json"));
 
 		assertTrue(mixin.contains("@Mixin(Minecraft.class)"));
 		for (String method : new String[]{"hasShiftDown", "hasControlDown", "hasAltDown"}) {
@@ -95,7 +96,7 @@ class BackgroundInputContractTest {
 	void regressionActionsCannotBypassScreenInventoryClicks() throws IOException {
 		Pattern bypass = Pattern.compile(
 				"\\b(?:handleInventoryMouseClick|handleContainerInput)\\s*\\(|\\bServerboundContainerClickPacket\\b|\\.(?:clicked|quickMoveStack)\\s*\\(");
-		try (var paths = Files.walk(Path.of("src/main/java/net/p3pp3rf1y/devclientautomation/regression/actions"))) {
+		try (Stream<Path> paths = Files.walk(projectPath("src/main/java/net/p3pp3rf1y/devclientautomation/regression/actions"))) {
 			for (Path path : paths.filter(p -> p.toString().endsWith(".java")).toList()) {
 				assertFalse(bypass.matcher(Files.readString(path)).find(), "Regression action bypasses player screen input: " + path);
 			}
@@ -107,7 +108,7 @@ class BackgroundInputContractTest {
 		Pattern nativeOperation = Pattern.compile(
 				"(?:glfw(?:SetCursorPos|SetInputMode|FocusWindow|MaximizeWindow|RestoreWindow|SetWindow\\w*|ShowWindow|IconifyWindow)|SDL_(?:WarpMouseInWindow|SetCursor|MaximizeWindow|RestoreWindow|SetWindow\\w*|ShowWindow|HideWindow))\\s*\\(|grabOrReleaseMouse\\s*\\(|new\\s+Robot\\s*\\(|(?:SetCursorPos|ClipCursor|SetForegroundWindow)\\s*\\(");
 		Set<String> presentationCallers = Set.of("DemoMouseMotion.java", "DemoPlayback.java", "PresentationNativeInput.java", "ClientControlEndpoints.java");
-		try (var paths = Files.walk(Path.of("src/main/java"))) {
+		try (Stream<Path> paths = Files.walk(projectPath("src/main/java"))) {
 			for (Path path : paths.filter(p -> p.toString().endsWith(".java")).toList()) {
 				String text = Files.readString(path);
 				if (!path.getFileName().toString().equals("PresentationNativeInput.java")) {
@@ -118,7 +119,7 @@ class BackgroundInputContractTest {
 				}
 			}
 		}
-		try (var paths = Files.walk(Path.of("../scripts/dev-client"))) {
+		try (Stream<Path> paths = Files.walk(projectPath("../scripts/dev-client"))) {
 			for (Path path : paths.filter(p -> p.toString().endsWith(".ps1")).toList()) {
 				String text = Files.readString(path);
 				assertFalse(text.contains("/window/maximize") || text.contains("MaximizeClient") || text.contains("-Maximize"),
@@ -129,13 +130,13 @@ class BackgroundInputContractTest {
 
 	@Test
 	void backgroundModeSuppressesNativeCursorAndImeWritesAtMinecraftBoundaries() throws IOException {
-		String mixins = Files.readString(Path.of("src/main/resources/devclientautomation.mixins.json"));
+		String mixins = Files.readString(projectPath("src/main/resources/devclientautomation.mixins.json"));
 		for (String name : Set.of("BackgroundMouseHandlerMixin", "BackgroundCursorTypeMixin", "BackgroundTextInputManagerMixin")) {
 			assertTrue(mixins.contains("\"" + name + "\""), "Missing background input mixin: " + name);
 		}
-		String cursor = Files.readString(Path.of("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/BackgroundCursorTypeMixin.java"));
-		String mouse = Files.readString(Path.of("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/BackgroundMouseHandlerMixin.java"));
-		String textInput = Files.readString(Path.of("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/BackgroundTextInputManagerMixin.java"));
+		String cursor = Files.readString(projectPath("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/BackgroundCursorTypeMixin.java"));
+		String mouse = Files.readString(projectPath("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/BackgroundMouseHandlerMixin.java"));
+		String textInput = Files.readString(projectPath("src/main/java/net/p3pp3rf1y/devclientautomation/mixin/BackgroundTextInputManagerMixin.java"));
 		assertTrue(cursor.contains("@Inject(method = \"select\", at = @At(\"HEAD\"), cancellable = true)"));
 		assertTrue(mouse.contains("double xRelative, double yRelative, CallbackInfo callback"));
 		assertTrue(mouse.contains("@Inject(method = \"resyncMousePosition\", at = @At(\"HEAD\"), cancellable = true)"));
@@ -146,5 +147,9 @@ class BackgroundInputContractTest {
 		assertEquals(1, cursor.split("if \\(BackgroundInputPolicy.enabled\\(\\)\\) \\{\\s*callback.cancel\\(\\);", -1).length - 1);
 		assertEquals(3, mouse.split("if \\(BackgroundInputPolicy.enabled\\(\\)\\) \\{\\s*callback.cancel\\(\\);", -1).length - 1);
 		assertEquals(3, textInput.split("if \\(BackgroundInputPolicy.enabled\\(\\)\\) \\{\\s*callback.cancel\\(\\);", -1).length - 1);
+	}
+
+	private static Path projectPath(String relativePath) {
+		return Path.of(System.getProperty("devclientautomation.testProjectDirectory", ".")).resolve(relativePath);
 	}
 }

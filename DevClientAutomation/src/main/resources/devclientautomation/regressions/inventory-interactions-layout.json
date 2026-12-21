@@ -5,7 +5,23 @@
   "isolation": "testCell",
   "tests": [
     {
-      "id": "independent-visibility-and-legacy-rules",
+      "id": "no-results-fenced-recolor-on-new-chest-menu",
+      "tags": ["layout", "search", "render"],
+      "timeoutTicks": 350,
+      "steps": [
+        {"id":"settings","action":"fixture.inventoryInteractionSettings"},
+        {"id":"first-chest","action":"fixture.openInventoryInteractionMenu","args":{"kind":"chest","fixture":"placedChest","saveAs":"first-opened"}},
+        {"id":"first-menu","action":"await.vanillaMenu","args":{"ref":"first-opened","saveAs":"first-recolor"}},
+        {"id":"first-label","action":"assert.inventoryNoResultsRecolor","args":{"ref":"first-recolor"}},
+        {"id":"close","action":"menu.close"},
+        {"id":"closed","action":"await.menuClosed"},
+        {"id":"second-chest","action":"fixture.openInventoryInteractionMenu","args":{"kind":"chest","fixture":"placedChest","saveAs":"second-opened"}},
+        {"id":"second-menu","action":"await.vanillaMenu","args":{"ref":"second-opened","saveAs":"second-recolor"}},
+        {"id":"recolored-label","action":"assert.inventoryNoResultsRecolor","args":{"ref":"second-recolor","previous":"first-recolor"}}
+      ]
+    },
+    {
+      "id": "independent-visibility-and-default-scopes",
       "tags": ["behavior", "visibility", "commands"],
       "timeoutTicks": 600,
       "steps": [
@@ -30,15 +46,15 @@
         {"id": "all-hidden", "action": "assert.inventoryInteractionLayout"},
         {"id": "close-all-blocked", "action": "menu.close"},
         {"id": "reset-scopes", "action": "input.chatCommand", "args": {"command": "sii screens reset-last all"}},
-        {"id": "legacy-block", "action": "input.chatCommand", "args": {"command": "sii screens block-last"}},
-        {"id": "open-legacy", "action": "fixture.openInventoryInteractionMenu", "args": {"kind": "chest", "fixture": "storageSort", "saveAs": "legacy"}},
-        {"id": "await-legacy", "action": "await.vanillaMenu", "args": {"ref": "legacy", "saveAs": "legacy-menu"}},
-        {"id": "legacy-preserves-player", "action": "assert.inventoryInteractionLayout", "args": {"playerSort": true}},
-        {"id": "close-legacy", "action": "menu.close"},
+        {"id": "default-block", "action": "input.chatCommand", "args": {"command": "sii screens block-last"}},
+        {"id": "open-default", "action": "fixture.openInventoryInteractionMenu", "args": {"kind": "chest", "fixture": "storageSort", "saveAs": "default"}},
+        {"id": "await-default", "action": "await.vanillaMenu", "args": {"ref": "default", "saveAs": "default-menu"}},
+        {"id": "default-preserves-player", "action": "assert.inventoryInteractionLayout", "args": {"playerSort": true}},
+        {"id": "close-default", "action": "menu.close"},
         {"id": "scoped-allow", "action": "input.chatCommand", "args": {"command": "sii screens allow-last container"}},
         {"id": "open-scoped-allow", "action": "fixture.openInventoryInteractionMenu", "args": {"kind": "chest", "fixture": "storageSort", "saveAs": "scoped"}},
         {"id": "await-scoped-allow", "action": "await.vanillaMenu", "args": {"ref": "scoped", "saveAs": "scoped-menu"}},
-        {"id": "scope-overrides-legacy", "action": "assert.inventoryInteractionLayout", "args": {"container": true, "playerSort": true}}
+        {"id": "container-allow-preserves-other-scopes", "action": "assert.inventoryInteractionLayout", "args": {"container": true, "playerSort": true}}
       ]
     },
     {

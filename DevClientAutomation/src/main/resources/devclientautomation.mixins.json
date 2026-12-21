@@ -7,7 +7,6 @@
     "MouseHandlerAccess",
     "KeyMappingAccess",
 	"VirtualModifiersMixin",
-    "ContainerScreenAccess",
     "BackgroundMouseHandlerMixin",
     "BackgroundCursorTypeMixin",
     "BackgroundTextInputManagerMixin",

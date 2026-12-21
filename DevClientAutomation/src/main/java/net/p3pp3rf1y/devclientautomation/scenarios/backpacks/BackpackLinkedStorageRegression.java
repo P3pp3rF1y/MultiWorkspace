@@ -58,6 +58,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.p3pp3rf1y.devclientautomation.DevClientAutomation;
 import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
+import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackStorage;
@@ -80,6 +81,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.refill.RefillUpgradeWrapper
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageSettingsTab;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SophisticatedMenuProvider;
 import net.p3pp3rf1y.sophisticatedcore.crafting.EnderLinkerEndpointRecipe;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -293,7 +295,7 @@ public final class BackpackLinkedStorageRegression {
 			AutomationRuntime.runOnClient(() -> selectClientItemDisplaySlot(Items.NETHER_STAR));
 			waitForServerInceptionMovedLinkedChildItemDisplay(fixture);
 			waitForClientInceptionMovedLinkedChildItemDisplay(fixture);
-			closeClientInceptionLinkedChildSettings();
+			closeClientInceptionLinkedChildSettings(fixture);
 			waitForClientInceptionInventoryMenu();
 		} finally {
 			AutomationRuntime.runOnServer(player -> {
@@ -608,12 +610,17 @@ public final class BackpackLinkedStorageRegression {
 		throw new IllegalStateException("Timed out waiting for the moved Inception linked child settings screen");
 	}
 
-	private static void closeClientInceptionLinkedChildSettings() {
+	private static void closeClientInceptionLinkedChildSettings(InceptionLinkedChildFixture fixture) {
 		AutomationRuntime.runOnClient(() -> {
 			if (!(Minecraft.getInstance().gui.screen() instanceof BackpackSettingsScreen screen)) {
 				throw new IllegalStateException("Client moved Inception linked child settings screen was unavailable for close");
 			}
 			screen.onClose();
+			return true;
+		});
+		waitForClientMovedInceptionLinkedChildMenu(fixture);
+		AutomationRuntime.runOnClient(() -> {
+			((BackpackScreen) Minecraft.getInstance().gui.screen()).onClose();
 			return true;
 		});
 	}
@@ -1297,8 +1304,8 @@ public final class BackpackLinkedStorageRegression {
 	private static ClientCraftingUpgradeFixture openClientCraftingUpgradeFinalizationRegression(ServerPlayer player,
 			ClientCraftingUpgradeBlockFixture fixture) {
 		BackpackContext.Block context = new BackpackContext.Block(fixture.position());
-		player.openMenu(new SimpleMenuProvider((windowId, inventory, menuPlayer) -> new BackpackContainer(windowId, menuPlayer, context),
-				Component.literal("Ender Link crafting upgrade regression")), context::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((windowId, inventory, menuPlayer) -> new BackpackContainer(windowId, menuPlayer, context),
+				Component.literal("Ender Link crafting upgrade regression"), context::toBuffer));
 		if (!(player.containerMenu instanceof BackpackContainer menu)
 				|| !(menu.getUpgradeContainers().get(0) instanceof CraftingUpgradeContainer craftingContainer)) {
 			throw new IllegalStateException("Could not open the Backpack crafting upgrade menu");
@@ -2430,7 +2437,7 @@ public final class BackpackLinkedStorageRegression {
 			runClientFeedbackRelocatedCarrierRegression(fixture);
 			openClientFeedbackItemBackpack(fixture);
 			waitForClientFeedbackMenu(fixture, false, true, "item primary after carrier relocation");
-			roundTripClientFeedbackSettings();
+			roundTripClientFeedbackSettings(fixture);
 			openClientFeedbackItemBackpack(fixture);
 			waitForClientFeedbackMenu(fixture, false, true, "item primary settings reopen");
 			waitForFeedbackState(fixture, false, true, false, true, "item primary settings round trip");
@@ -2499,14 +2506,22 @@ public final class BackpackLinkedStorageRegression {
 			waitForServerNestedLinkedChildProjection(fixture);
 			waitForClientNestedLinkedChildProjection(fixture);
 		} finally {
-			AutomationRuntime.runOnClient(() -> {
+			boolean returningFromSettings = AutomationRuntime.runOnClient(() -> {
 				if (Minecraft.getInstance().gui.screen() instanceof BackpackSettingsScreen settingsScreen) {
 					settingsScreen.onClose();
+					return true;
 				} else if (Minecraft.getInstance().gui.screen() instanceof BackpackScreen backpackScreen) {
 					backpackScreen.onClose();
 				}
-				return true;
+				return false;
 			});
+			if (returningFromSettings) {
+				waitForClientNestedLinkedChildMenu(fixture, true, "return from settings");
+				AutomationRuntime.runOnClient(() -> {
+					((BackpackScreen) Minecraft.getInstance().gui.screen()).onClose();
+					return true;
+				});
+			}
 			waitForFeedback(() -> AutomationRuntime.runOnServer(player -> player.containerMenu == player.inventoryMenu) && AutomationRuntime.runOnClient(() -> {
 				Minecraft minecraft = Minecraft.getInstance();
 				return minecraft.player != null && minecraft.player.containerMenu == minecraft.player.inventoryMenu
@@ -3047,7 +3062,8 @@ public final class BackpackLinkedStorageRegression {
 			minecraft.gameMode.handleContainerInput(menu.containerId, stashMenuSlot, 0, ContainerInput.PICKUP, minecraft.player);
 			assertTrue(menu.getCarried().is(Items.EMERALD) && menu.getCarried().getCount() == CLIENT_FEEDBACK_STASH_COUNT,
 					"Client feedback inventory click did not pick up the stash stack");
-			minecraft.gameMode.handleContainerInput(menu.containerId, primaryMenuSlot, 0, ContainerInput.PICKUP, minecraft.player);
+			// Container button 1 is the secondary click that stashes the carried stack into the backpack.
+			minecraft.gameMode.handleContainerInput(menu.containerId, primaryMenuSlot, 1, ContainerInput.PICKUP, minecraft.player);
 			return true;
 		}, "InventoryScreen same-slot stash click");
 	}
@@ -3129,7 +3145,7 @@ public final class BackpackLinkedStorageRegression {
 		throw new IllegalStateException("Client feedback Tank upgrade was not returned to the player inventory");
 	}
 
-	private static void roundTripClientFeedbackSettings() {
+	private static void roundTripClientFeedbackSettings(ClientFeedbackLinkedStorageFixture fixture) {
 		AutomationRuntime.runOnClient(() -> {
 			if (!(Minecraft.getInstance().gui.screen() instanceof BackpackScreen screen)) {
 				throw new IllegalStateException("Client feedback item Backpack screen was not open for settings");
@@ -3153,7 +3169,9 @@ public final class BackpackLinkedStorageRegression {
 			((BackpackSettingsScreen) Minecraft.getInstance().gui.screen()).onClose();
 			return true;
 		});
-		waitForClientFeedbackInventoryMenu("Backpack settings screen");
+		// Leaving settings returns to the same backpack. Only closing that screen returns to the inventory menu.
+		waitForClientFeedbackMenu(fixture, false, true, "item primary return from settings");
+		closeClientFeedbackMenu(false, "Backpack settings screen");
 	}
 
 	private static void waitForFeedbackState(ClientFeedbackLinkedStorageFixture fixture, boolean placed, boolean tankPresent, boolean tankCarried,
@@ -3507,6 +3525,13 @@ public final class BackpackLinkedStorageRegression {
 	private static void clickClientSlot(BackpackScreen screen, Slot slot) {
 		double x = screen.getLeftPos() + slot.x + 8.0;
 		double y = screen.getTopPos() + slot.y + 8.0;
+		// Container release resolves the slot from the live pointer, not from the event coordinates.
+		VirtualInput.movePointer(x, y);
+		Slot hovered = screen.getRawHoveredSlot();
+		if (hovered != slot) {
+			throw new IllegalStateException("Linked backpack pointer at " + x + "," + y + " expected slot " + slot.index + " but hovered "
+					+ (hovered == null ? "none" : hovered.index));
+		}
 		MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
 		if (!screen.mouseClicked(event, false)) {
 			throw new IllegalStateException("Linked backpack Tank upgrade slot click was not handled");
@@ -3692,8 +3717,8 @@ public final class BackpackLinkedStorageRegression {
 	private static void openPlacedBackpack(ServerPlayer player, BlockPos pos) {
 		BackpackContext context = new BackpackContext.Block(pos);
 		assertTrue(
-				player.openMenu(new SimpleMenuProvider((windowId, inventory, menuPlayer) -> new BackpackContainer(windowId, menuPlayer, context),
-						context.getDisplayName(player)), buffer -> context.toBuffer(buffer, player)).isPresent(),
+				player.openMenu(new SophisticatedMenuProvider((windowId, inventory, menuPlayer) -> new BackpackContainer(windowId, menuPlayer, context),
+						context.getDisplayName(player), buffer -> context.toBuffer(buffer, player))).isPresent(),
 				"Profile fixture did not open a Backpack menu");
 	}
 

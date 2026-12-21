@@ -1,22 +1,31 @@
 package net.p3pp3rf1y.devclientautomation.scenarios.backpacks;
 
+import com.google.gson.JsonObject;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.sun.net.httpserver.HttpExchange;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.p3pp3rf1y.devclientautomation.DevClientAutomation;
 import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
+import net.p3pp3rf1y.devclientautomation.platform.neoforge.NeoForgeLoadedModLookup;
+import net.p3pp3rf1y.devclientautomation.regression.DisposableRuntime;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackPickupSlot;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackScreen;
@@ -33,6 +42,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
@@ -53,7 +63,32 @@ public final class BackpackAccessRegression {
 
 	public static void handleCurios(HttpExchange exchange) throws IOException {
 		requireMethod(exchange, "POST");
-		sendJsonHandling(exchange, BackpackAccessRegression::runCurios);
+		byte[] body = exchange.getRequestBody().readNBytes(257);
+		sendJsonHandling(exchange, () -> {
+			if (body.length == 0) {
+				return runCurios();
+			}
+			if (body.length > 256) {
+				throw new IllegalArgumentException("Strict Curios request exceeds 256 bytes");
+			}
+			requireStrictCuriosRequest(new String(body, StandardCharsets.UTF_8));
+			return runStrictCurios();
+		});
+	}
+
+	static void requireStrictCuriosRequest(String body) {
+		try (JsonReader request = new JsonReader(new StringReader(body))) {
+			request.beginObject();
+			if (request.nextName().equals("strictCuriosRuntime") && request.peek() == JsonToken.BOOLEAN && request.nextBoolean() && !request.hasNext()) {
+				request.endObject();
+				if (request.peek() == JsonToken.END_DOCUMENT) {
+					return;
+				}
+			}
+		} catch (IOException | IllegalStateException e) {
+			throw new IllegalArgumentException("Expected only strictCuriosRuntime=true", e);
+		}
+		throw new IllegalArgumentException("Expected only strictCuriosRuntime=true");
 	}
 
 	private static String run() {
@@ -187,6 +222,158 @@ public final class BackpackAccessRegression {
 		return new CuriosFixture(id, backpack);
 	}
 
+	private static String runStrictCurios() {
+		String version = NeoForgeLoadedModLookup.version(CompatModIds.CURIOS).orElse("absent");
+		if (!version.equals("18.0.0-beta.2+26.4")) {
+			throw new IllegalStateException("Expected loaded Curios 18.0.0-beta.2+26.4, observed " + version);
+		}
+		StrictCuriosFixture fixture = AutomationRuntime.runOnServer(player -> {
+			MinecraftServer server = player.level().getServer();
+			String world = server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
+			if (!DisposableRuntime.isConfiguredWorldName(world) || player.containerMenu != player.inventoryMenu
+					|| PlayerInventoryProvider.get().getPlayerInventoryHandler(CompatModIds.CURIOS).isEmpty()) {
+				throw new IllegalStateException("Strict Curios backpack requires the owned world and an idle player with the Curios integration");
+			}
+			BackpackRegressionFixture.Fixture backpack = BackpackRegressionFixture.create(ModItems.DIAMOND_BACKPACK.get(), 0x3978B5, 0xF29D38);
+			seedStrictBackSlot(player, backpack.backpack());
+			return new StrictCuriosFixture(server, player.level(), player, backpack);
+		});
+		RuntimeException failure = null;
+		try {
+			// This existing synthetic client setup proves the menu route, not natural Curios synchronization.
+			AutomationRuntime.runOnClient(() -> {
+				Player player = strictClient(fixture);
+				if (!fixture.backpack().storageUuid().equals(getCurios(player, "back").get(ModCoreDataComponents.STORAGE_UUID))) {
+					seedStrictBackSlot(player, fixture.backpack().backpack().copy());
+				}
+				return true;
+			});
+			boolean opened = AutomationRuntime.runOnServer(player -> {
+				requireStrictPlayer(fixture, player);
+				return openCurios(player, "back", fixture.backpack().storageUuid());
+			});
+			waitForOpenCuriosBackpackMenu();
+			BackpackPickupSlot pickup = AutomationRuntime.runOnClient(() -> {
+				Player player = strictClient(fixture);
+				if (!(player.containerMenu instanceof BackpackContainer menu) || !(menu.getBackpackContext() instanceof BackpackContext.Item item)) {
+					throw new IllegalStateException("Client Curios backpack context disappeared");
+				}
+				return item.getPickupSlot(player);
+			});
+			if (!pickup.equals(new BackpackPickupSlot(fixture.player().getUUID(), CompatModIds.CURIOS, "back", 0))) {
+				throw new IllegalStateException("Unexpected actual client pickup slot: " + pickup);
+			}
+			AutomationRuntime.runOnServer(player -> {
+				requireStrictPlayer(fixture, player);
+				player.closeContainer();
+				return true;
+			});
+			waitForClosedBackpackMenu();
+			boolean dataPreserved = AutomationRuntime.runOnServer(player -> {
+				requireStrictPlayer(fixture, player);
+				return BackpackRegressionFixture.dataError(getCurios(player, "back"), (BackpackItem) fixture.backpack().backpack().getItem(),
+						fixture.backpack()) == null;
+			});
+			JsonObject result = new JsonObject();
+			result.addProperty("ok", opened && dataPreserved);
+			result.addProperty("available", true);
+			result.addProperty("opened", opened);
+			result.addProperty("dataPreserved", dataPreserved);
+			result.addProperty("skipped", false);
+			result.addProperty("curiosVersion", version);
+			result.addProperty("preExistingBackSlot", true);
+			result.addProperty("selectedSlotId", "back");
+			result.addProperty("selectedSlotIndex", 0);
+			result.addProperty("serverPlayerId", fixture.player().getUUID().toString());
+			JsonObject logicalSlot = new JsonObject();
+			logicalSlot.addProperty("playerId", pickup.playerId().toString());
+			logicalSlot.addProperty("inventory", pickup.inventory());
+			logicalSlot.addProperty("identifier", pickup.identifier());
+			logicalSlot.addProperty("slot", pickup.slot());
+			result.add("clientPickupSlot", logicalSlot);
+			return result.toString();
+		} catch (RuntimeException e) {
+			failure = e;
+			throw e;
+		} finally {
+			RuntimeException cleanup = null;
+			try {
+				AutomationRuntime.runOnServer(player -> {
+					requireStrictPlayer(fixture, player);
+					clearStrictBackSlot(player, fixture.backpack().storageUuid());
+					return true;
+				});
+			} catch (RuntimeException e) {
+				cleanup = e;
+			}
+			try {
+				AutomationRuntime.runOnClient(() -> {
+					clearStrictBackSlot(strictClient(fixture), fixture.backpack().storageUuid());
+					return true;
+				});
+			} catch (RuntimeException e) {
+				if (cleanup == null) {
+					cleanup = e;
+				} else {
+					cleanup.addSuppressed(e);
+				}
+			}
+			if (cleanup != null) {
+				if (failure == null) {
+					throw cleanup;
+				}
+				throw new IllegalStateException(failure.getMessage() + "; strict Curios cleanup: " + cleanup.getMessage(), failure);
+			}
+		}
+	}
+
+	private static void seedStrictBackSlot(Player player, ItemStack backpack) {
+		try {
+			Object inventory = curiosInventory(player);
+			Optional<?> slot = (Optional<?>) inventory.getClass().getMethod("getStacksHandler", String.class).invoke(inventory, "back");
+			Object back = slot.orElseThrow(() -> new IllegalStateException("Missing preexisting Curios back slot"));
+			Object stacks = back.getClass().getMethod("getStacks").invoke(back);
+			if (!(stacks instanceof ItemStacksResourceHandler handler) || handler.size() < 1
+					|| !(stacks.getClass().getMethod("getStackInSlot", int.class).invoke(stacks, 0) instanceof ItemStack current) || !current.isEmpty()
+					|| !handler.isValid(0, ItemResource.of(backpack))) {
+				throw new IllegalStateException("Preexisting Curios back/0 is absent, occupied, or rejects the backpack");
+			}
+			setCurios(player, "back", backpack);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("Unable to validate Curios back/0", e);
+		}
+	}
+
+	private static void clearStrictBackSlot(Player player, UUID fixtureId) {
+		ItemStack current = getCurios(player, "back");
+		if (current.isEmpty()) {
+			return;
+		}
+		if (!fixtureId.equals(current.get(ModCoreDataComponents.STORAGE_UUID))) {
+			throw new IllegalStateException("Refusing to overwrite a replacement Curios back/0 stack");
+		}
+		player.closeContainer();
+		setCurios(player, "back", ItemStack.EMPTY);
+	}
+
+	private static Player strictClient(StrictCuriosFixture fixture) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.getSingleplayerServer() != fixture.server() || minecraft.player == null || minecraft.level == null
+				|| !minecraft.player.getUUID().equals(fixture.player().getUUID()) || !minecraft.level.dimension().equals(fixture.level().dimension())) {
+			throw new IllegalStateException("Strict Curios client context changed");
+		}
+		return minecraft.player;
+	}
+
+	private static void requireStrictPlayer(StrictCuriosFixture fixture, ServerPlayer player) {
+		if (player != fixture.player() || player.level() != fixture.level() || player.level().getServer() != fixture.server()) {
+			throw new IllegalStateException("Strict Curios server context changed");
+		}
+	}
+
+	private record StrictCuriosFixture(MinecraftServer server, ServerLevel level, ServerPlayer player, BackpackRegressionFixture.Fixture backpack) {
+	}
+
 	private static Boolean setupClientCurios(String id, ItemStack backpack) {
 		if (Minecraft.getInstance().player == null) {
 			throw new IllegalStateException("Client player is not available");
@@ -202,7 +389,7 @@ public final class BackpackAccessRegression {
 			return false;
 		}
 		return player.openMenu(new SophisticatedMenuProvider((window, inventory, openPlayer) -> new BackpackContainer(window, openPlayer, context),
-				context.getDisplayName(player), false), context::toBuffer).isPresent();
+				context.getDisplayName(player), false, context::toBuffer)).isPresent();
 	}
 
 	private static ItemStack getCurios(Player player, String id) {
@@ -252,13 +439,17 @@ public final class BackpackAccessRegression {
 
 	private static void setCurios(LivingEntity player, String id, ItemStack backpack) {
 		try {
-			Class<?> type = Class.forName("top.theillusivec4.curios.api.CuriosApi");
-			Optional<?> inventory = (Optional<?>) type.getMethod("getCuriosInventory", LivingEntity.class).invoke(null, player);
-			Object curiosInventory = inventory.orElseThrow(() -> new IllegalStateException("Player has no Curios inventory"));
+			Object curiosInventory = curiosInventory(player);
 			curiosInventory.getClass().getMethod("setEquippedCurio", String.class, int.class, ItemStack.class).invoke(curiosInventory, id, 0, backpack);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException("Unable to set Curios backpack stack", e);
 		}
+	}
+
+	private static Object curiosInventory(LivingEntity player) throws ReflectiveOperationException {
+		Class<?> type = Class.forName("top.theillusivec4.curios.api.CuriosApi");
+		Optional<?> inventory = (Optional<?>) type.getMethod("getCuriosInventory", LivingEntity.class).invoke(null, player);
+		return inventory.orElseThrow(() -> new IllegalStateException("Player has no Curios inventory"));
 	}
 
 	private static AccessFixture setup(ServerPlayer player) {
@@ -439,8 +630,8 @@ public final class BackpackAccessRegression {
 			throw new IllegalStateException("No nested backpack in parent backpack slot " + nestedSlot);
 		}
 		BackpackContext context = new BackpackContext.ItemSubBackpack(PlayerInventoryProvider.MAIN_INVENTORY, "", 0, false, nestedSlot, true);
-		player.openMenu(new SimpleMenuProvider((windowId, inventory, menuPlayer) -> new BackpackContainer(windowId, menuPlayer, context),
-				Component.literal("Nested automation backpack")), context::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((windowId, inventory, menuPlayer) -> new BackpackContainer(windowId, menuPlayer, context),
+				Component.literal("Nested automation backpack"), context::toBuffer));
 	}
 
 	private static String clientOpenState() {

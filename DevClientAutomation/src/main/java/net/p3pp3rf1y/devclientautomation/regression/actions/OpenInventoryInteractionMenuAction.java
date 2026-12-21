@@ -10,13 +10,15 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 import javax.annotation.Nullable;
 
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** Opens only the synthetic vanilla menus used by the inventory-interaction regression. */
+/** Opens vanilla menus used by the inventory-interaction regressions. */
 public final class OpenInventoryInteractionMenuAction extends TypedRegressionAction<OpenInventoryInteractionMenuAction.Arguments> {
 	public record Arguments(VanillaMenuHandle.Kind kind, String fixture, String saveAs) {
 	}
@@ -38,7 +40,7 @@ public final class OpenInventoryInteractionMenuAction extends TypedRegressionAct
 			throw new IllegalArgumentException("Smithing is not an inventory-interaction fixture menu on " + description);
 		}
 		String fixture = requireString(args, "fixture", description);
-		if (!Set.of("transferToStorage", "transferToPlayer", "storageSort", "playerSort").contains(fixture)) {
+		if (!Set.of("transferToStorage", "transferToPlayer", "storageSort", "playerSort", "placedChest").contains(fixture)) {
 			throw new IllegalArgumentException("Invalid inventory-interaction fixture on " + description);
 		}
 		if (kind == VanillaMenuHandle.Kind.CHEST && fixture.equals("playerSort") || kind != VanillaMenuHandle.Kind.CHEST && !fixture.equals("playerSort")) {
@@ -94,6 +96,16 @@ public final class OpenInventoryInteractionMenuAction extends TypedRegressionAct
 
 		private void open(ServerPlayer player) {
 			if (arguments.kind() == VanillaMenuHandle.Kind.CHEST) {
+				if (arguments.fixture().equals("placedChest")) {
+					context.journal().recordBlock(player.level(), context.target());
+					player.level().setBlockAndUpdate(context.target(), Blocks.CHEST.defaultBlockState());
+					if (!(player.level().getBlockEntity(context.target()) instanceof ChestBlockEntity chest)) {
+						throw RegressionActionFailure.infrastructure("Placed vanilla chest is missing its block entity");
+					}
+					chest.setItem(0, new ItemStack(Items.COBBLESTONE));
+					player.openMenu(chest);
+					return;
+				}
 				SimpleContainer storage = new SimpleContainer(27);
 				storage.setItem(0, new ItemStack(Items.COBBLESTONE));
 				if (arguments.fixture().equals("transferToPlayer")) {

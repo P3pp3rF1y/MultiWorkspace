@@ -25,6 +25,7 @@ import net.p3pp3rf1y.devclientautomation.demo.PresentationNativeInput;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
 import net.p3pp3rf1y.devclientautomation.input.VirtualInputState;
+import net.p3pp3rf1y.devclientautomation.mixin.MouseHandlerAccess;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.CapturedMob;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorage;
@@ -247,9 +248,10 @@ public final class ClientControlEndpoints {
 				+ ",\"clientLevelLoaded\":" + hasClientLevelLoaded(minecraft) + ",\"windowWidth\":" + minecraft.getWindow().getWidth() + ",\"windowHeight\":"
 				+ minecraft.getWindow().getHeight() + ",\"guiWidth\":" + minecraft.getWindow().getGuiScaledWidth() + ",\"guiHeight\":"
 				+ minecraft.getWindow().getGuiScaledHeight() + ",\"windowActive\":" + minecraft.isWindowActive() + ",\"mouseGrabbed\":"
-				+ minecraft.mouseHandler.isMouseGrabbed() + ",\"virtualMouseX\":" + minecraft.mouseHandler.xpos() + ",\"virtualMouseY\":"
-				+ minecraft.mouseHandler.ypos() + ",\"playerTick\":" + (minecraft.player == null ? 0 : minecraft.player.tickCount) + ",\"pauseOnLostFocus\":"
-				+ minecraft.options.pauseOnLostFocus + ",\"backgroundInput\":" + BackgroundInputPolicy.enabled() + ",\"configuredMasterVolume\":"
+				+ minecraft.mouseHandler.isMouseGrabbed() + ",\"virtualMouseX\":" + ((MouseHandlerAccess) minecraft.mouseHandler).getVirtualX()
+				+ ",\"virtualMouseY\":" + ((MouseHandlerAccess) minecraft.mouseHandler).getVirtualY() + ",\"playerTick\":"
+				+ (minecraft.player == null ? 0 : minecraft.player.tickCount) + ",\"pauseOnLostFocus\":" + minecraft.options.pauseOnLostFocus
+				+ ",\"backgroundInput\":" + BackgroundInputPolicy.enabled() + ",\"configuredMasterVolume\":"
 				+ minecraft.options.getSoundSourceVolume(SoundSource.MASTER) + ",\"effectiveMasterVolume\":"
 				+ minecraft.options.getFinalSoundSourceVolume(SoundSource.MASTER) + ",\"effectiveMusicVolume\":"
 				+ minecraft.options.getFinalSoundSourceVolume(SoundSource.MUSIC) + ",\"effectiveBlocksVolume\":"
@@ -300,7 +302,7 @@ public final class ClientControlEndpoints {
 							.append(jsonProperty("message", widget.getMessage().getString())).append(',').append("\"x\":").append(widget.getX()).append(',')
 							.append("\"y\":").append(widget.getY()).append(',').append("\"width\":").append(widget.getWidth()).append(',').append("\"height\":")
 							.append(widget.getHeight()).append(',').append("\"active\":").append(widget.active).append(',').append("\"visible\":")
-							.append(widget.visible).append('}');
+							.append(widget.isVisible()).append('}');
 				}
 				index++;
 			}
@@ -342,7 +344,7 @@ public final class ClientControlEndpoints {
 		}
 		int index = 0;
 		for (GuiEventListener child : screen.children()) {
-			if (child instanceof AbstractWidget widget && widget.visible && widget.active
+			if (child instanceof AbstractWidget widget && widget.isVisible() && widget.active
 					&& (targetIndex == index || targetIndex < 0 && textMatches(widget.getMessage().getString(), text, contains))) {
 				double x = widget.getX() + widget.getWidth() / 2.0;
 				double y = widget.getY() + widget.getHeight() / 2.0;
@@ -366,8 +368,8 @@ public final class ClientControlEndpoints {
 		}
 		if (minecraft.gui.screen() != null) {
 			int modifiers = (ctrl ? InputConstants.MOD_CONTROL : 0) | (shift ? InputConstants.MOD_SHIFT : 0) | (alt ? InputConstants.MOD_ALT : 0);
-			boolean handled = VirtualInputState.withModifiers(modifiers,
-					() -> minecraft.gui.screen().keyPressed(new KeyEvent(keyCode, SDLKeyboard.SDL_GetKeyFromScancode(keyCode, (short) 0, false), modifiers)));
+			boolean handled = VirtualInputState.withModifiers(modifiers, () -> minecraft.gui.screen()
+					.keyPressed(new KeyEvent(keyCode, SDLKeyboard.SDL_GetKeyFromScancode(keyCode, (short) 0, false), modifiers, false)));
 			if (!handled && keyCode == InputConstants.KEY_ESCAPE) {
 				minecraft.gui.screen().onClose();
 				handled = true;

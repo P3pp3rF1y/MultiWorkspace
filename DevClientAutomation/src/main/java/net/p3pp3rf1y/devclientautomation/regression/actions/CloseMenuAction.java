@@ -35,7 +35,7 @@ public final class CloseMenuAction extends TypedRegressionAction<CloseMenuAction
 		public RegressionActionProgress tick() {
 			Minecraft minecraft = context.minecraft();
 			if (minecraft.gui.screen() != null) {
-				if (!minecraft.gui.screen().keyPressed(new KeyEvent(SDLScancode.SDL_SCANCODE_ESCAPE, 0, 0)) && minecraft.gui.screen() != null) {
+				if (!minecraft.gui.screen().keyPressed(new KeyEvent(SDLScancode.SDL_SCANCODE_ESCAPE, 0, 0, false)) && minecraft.gui.screen() != null) {
 					minecraft.gui.screen().onClose();
 				}
 			}

@@ -18,7 +18,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
@@ -47,6 +46,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorag
 import net.p3pp3rf1y.sophisticatedbackpacks.util.InventoryInteractionHelper;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryHandler;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SophisticatedMenuProvider;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeItem;
@@ -347,8 +347,8 @@ public final class BackpackGuiRegressionRun {
 	}
 	private static Boolean openPlaced(ServerPlayer player) {
 		BackpackContext.Block context = new BackpackContext.Block(position(player));
-		player.openMenu(new SimpleMenuProvider((id, inventory, openPlayer) -> new BackpackContainer(id, openPlayer, context),
-				Component.literal("Placed Column Regression")), context::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((id, inventory, openPlayer) -> new BackpackContainer(id, openPlayer, context),
+				Component.literal("Placed Column Regression"), context::toBuffer));
 		return true;
 	}
 	private static Boolean setupCurios(ServerPlayer player) {
@@ -369,8 +369,8 @@ public final class BackpackGuiRegressionRun {
 	private static Boolean openCurios(ServerPlayer player) {
 		String id = curiosId(player, columnBackpack());
 		BackpackContext.Item context = new BackpackContext.Item(CompatModIds.CURIOS, id, 0);
-		player.openMenu(new SimpleMenuProvider((window, inventory, openPlayer) -> new BackpackContainer(window, openPlayer, context),
-				Component.literal("Curios Column Regression")), context::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((window, inventory, openPlayer) -> new BackpackContainer(window, openPlayer, context),
+				Component.literal("Curios Column Regression"), context::toBuffer));
 		return true;
 	}
 	private static Item setupSub(ServerPlayer player) {
@@ -387,14 +387,14 @@ public final class BackpackGuiRegressionRun {
 	}
 	private static Boolean openParent(ServerPlayer player) {
 		BackpackContext.Item context = new BackpackContext.Item(PlayerInventoryProvider.MAIN_INVENTORY, "", 0);
-		player.openMenu(new SimpleMenuProvider((id, inventory, openPlayer) -> new BackpackContainer(id, openPlayer, context),
-				Component.literal("Parent Backpack Regression")), context::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((id, inventory, openPlayer) -> new BackpackContainer(id, openPlayer, context),
+				Component.literal("Parent Backpack Regression"), context::toBuffer));
 		return true;
 	}
 	private static Boolean openSub(ServerPlayer player) {
 		BackpackContext.ItemSubBackpack context = new BackpackContext.ItemSubBackpack(PlayerInventoryProvider.MAIN_INVENTORY, "", 0, false, 0, true);
-		if (player.openMenu(new SimpleMenuProvider((id, inventory, openPlayer) -> new BackpackContainer(id, openPlayer, context),
-				Component.literal("Sub Column Regression")), context::toBuffer).isEmpty()) {
+		if (player.openMenu(new SophisticatedMenuProvider((id, inventory, openPlayer) -> new BackpackContainer(id, openPlayer, context),
+				Component.literal("Sub Column Regression"), context::toBuffer)).isEmpty()) {
 			throw new IllegalStateException("Server refused to open sub backpack column regression menu");
 		}
 		return true;

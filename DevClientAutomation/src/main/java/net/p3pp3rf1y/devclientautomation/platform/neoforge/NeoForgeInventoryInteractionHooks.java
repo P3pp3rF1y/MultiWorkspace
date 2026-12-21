@@ -15,6 +15,6 @@ public final class NeoForgeInventoryInteractionHooks {
 	}
 
 	public static boolean onScreenKeyPressedPre(Screen screen, int keyCode, int scanCode, int modifiers) {
-		return ClientHooks.onScreenKeyPressedPre(screen, new KeyEvent(keyCode, scanCode, modifiers));
+		return ClientHooks.onScreenKeyPressedPre(screen, new KeyEvent(keyCode, scanCode, modifiers, false));
 	}
 }

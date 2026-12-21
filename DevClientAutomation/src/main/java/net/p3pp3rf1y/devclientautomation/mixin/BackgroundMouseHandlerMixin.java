@@ -35,7 +35,7 @@ public abstract class BackgroundMouseHandlerMixin {
 		}
 	}
 
-	/** 26.3 resynchronizes from SDL after every screen transition and GUI resize. */
+	/** Minecraft resynchronizes from SDL after every screen transition and GUI resize. */
 	@Inject(method = "resyncMousePosition", at = @At("HEAD"), cancellable = true)
 	private void preventNativePositionResync(CallbackInfo callback) {
 		if (BackgroundInputPolicy.enabled()) {

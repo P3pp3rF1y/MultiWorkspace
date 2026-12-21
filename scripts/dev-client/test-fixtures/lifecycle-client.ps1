@@ -1,4 +1,4 @@
-param([string]$Directory, [string]$Mode)
+param([string]$Directory, [string]$Mode, [string]$RuntimeDirectory = (Join-Path $Directory 'workspace/run'))
 $ErrorActionPreference = 'Stop'
 $PID | Set-Content -LiteralPath (Join-Path $Directory 'client.pid')
 if ($Mode -eq 'no-bridge') { Start-Sleep -Seconds 120; return }
@@ -9,7 +9,8 @@ $socket.Stop()
 $server = [System.Net.HttpListener]::new()
 $server.Prefixes.Add("http://127.0.0.1:$port/")
 $server.Start()
-@{ host = '127.0.0.1'; port = $port; processId = $PID } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Directory 'workspace/run/dev-client-automation.json')
+$discoveryPath = Join-Path $RuntimeDirectory 'dev-client-automation.json'
+@{ host = '127.0.0.1'; port = $port; processId = $PID } | ConvertTo-Json | Set-Content -LiteralPath $discoveryPath
 $cancelled = $false
 $cleanupPolls = 0
 $active = $false
@@ -19,7 +20,7 @@ try {
     while ($true) {
         $exchange = $server.GetContext()
         $path = $exchange.Request.Url.AbsolutePath
-        $body = if ($path -eq '/regression/run') { [IO.StreamReader]::new($exchange.Request.InputStream).ReadToEnd() | ConvertFrom-Json } else { $null }
+        $body = if ($path -eq '/regression/run' -or $path -ceq '/backpack/curios-access-regression') { [IO.StreamReader]::new($exchange.Request.InputStream).ReadToEnd() | ConvertFrom-Json } else { $null }
         $stop = $false
         $outcome = if ($Mode -in @('assertion', 'combined-failure')) { 'failed' } else { 'passed' }
         if ($Mode -eq 'shared-cleanup-error' -and $body -and $body.suiteId -eq 'proof-second') { $outcome = 'error' }
@@ -42,12 +43,12 @@ try {
             '/state' {
                 $stateReads++
                 if ($Mode -eq 'discovery-overwrite' -and $stateReads -eq 2) {
-                    @{ host = '127.0.0.1'; port = 1; processId = 1 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Directory 'workspace/run/dev-client-automation.json')
+                    @{ host = '127.0.0.1'; port = 1; processId = 1 } | ConvertTo-Json | Set-Content -LiteralPath $discoveryPath
                 }
                 @{ playerLoaded = $true; screenSimpleName = 'TitleScreen' }
             }
             '/capabilities' { @{ ok = ($Mode -ne 'invalid-startup'); protocolVersion = 1; loader = 'neoforge'; minecraftVersion = 'test'; backgroundInput = $true } }
-            '/regression/catalog' { @{ suiteTests = @{ 'proof-first' = @('one'); 'proof-second' = $(if ($Mode -in 'shared-mixed-skip','shared-mixed-error') { @('one','two','three') } else { @('one') }); 'proof-third' = @('one') } } }
+            '/regression/catalog' { @{ suiteTests = @{ 'proof-first' = @('one'); 'proof-second' = $(if ($Mode -in 'shared-mixed-skip','shared-mixed-error') { @('one','two','three') } else { @('one') }); 'proof-third' = @('one'); 'reliquary-curios' = @('capabilities-and-worn-cloak') } } }
             '/regression/run' {
                 if ($Mode -in @('transport', 'teardown-poll', 'cleanup-timeout')) { $active = $true; $exchange.Response.StatusCode = 503; @{ message = 'Injected transport failure' }; break }
                 $active = $true
@@ -78,8 +79,22 @@ try {
             }
             '/regression/cancel' { $active = $true; $cancelled = $true; @{ outcome = 'running' } }
             '/client/stop' {
-                if ($Mode -in @('shutdown-failure', 'combined-failure')) { $exchange.Response.StatusCode = 503; @{ message = 'Injected shutdown failure' } }
-                else { $stop = $true; @{ ok = $true } }
+                if ($Mode -in @('shutdown-failure', 'combined-failure', 'curios-forced-stop')) { $exchange.Response.StatusCode = 503; @{ message = 'Injected shutdown failure' } }
+                else { $stop = $true; @{ ok = $true; stopping = ($Mode -ne 'curios-unproved-stop') } }
+            }
+            '/backpack/curios-access-regression' {
+                if ($body.strictCuriosRuntime -isnot [bool] -or -not $body.strictCuriosRuntime) {
+                    $exchange.Response.StatusCode = 400
+                    @{ message = 'Expected strict Curios opt-in' }
+                    break
+                }
+                $id = '1cbd9bf0-ffc5-42ba-80d3-f7e56355edb7'
+                $proof = @{ ok = $true; available = ($Mode -ne 'curios-absent'); skipped = ($Mode -eq 'curios-skip'); opened = $true
+                    preExistingBackSlot = $true; dataPreserved = $true; curiosVersion = $(if ($Mode -eq 'curios-wrong-version') { '18.0.0-beta.1+26.4' } else { '18.0.0-beta.2+26.4' })
+                    selectedSlotId = 'back'; selectedSlotIndex = 0; serverPlayerId = $id
+                    clientPickupSlot = @{ playerId = $id; inventory = 'curios'; identifier = 'back'; slot = 0 } }
+                if ($Mode -eq 'curios-incomplete') { $proof.Remove('clientPickupSlot') }
+                $proof
             }
             default { $exchange.Response.StatusCode = 404; @{ message = 'Unexpected fixture request' } }
         }

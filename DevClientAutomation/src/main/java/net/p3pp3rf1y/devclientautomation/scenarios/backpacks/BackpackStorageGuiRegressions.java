@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.sun.net.httpserver.HttpExchange;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -15,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
@@ -24,6 +24,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.devclientautomation.DevClientAutomation;
 import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
+import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
@@ -35,6 +36,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.CapturedMob;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorage;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SophisticatedMenuProvider;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -493,22 +495,29 @@ public final class BackpackStorageGuiRegressions {
 		Slot firstSlot = resolveSlot(menu, action.slotRefs()[0]);
 		double previousX = getSlotCenterX(screen, firstSlot);
 		double previousY = getSlotCenterY(screen, firstSlot);
-		MouseButtonEvent event = new MouseButtonEvent(previousX, previousY, new MouseButtonInfo(action.button(), 0));
+		MouseButtonInfo button = new MouseButtonInfo(toScreenButton(action.button()), 0);
+		movePointerToSlot(screen, firstSlot, previousX, previousY);
+		MouseButtonEvent event = new MouseButtonEvent(previousX, previousY, button);
 		if (!screen.mouseClicked(event, false)) {
 			throw new IllegalStateException("Backpack drag start was not handled");
 		}
-		for (SlotRef slotRef : action.slotRefs()) {
-			Slot slot = resolveSlot(menu, slotRef);
-			double x = getSlotCenterX(screen, slot);
-			double y = getSlotCenterY(screen, slot);
-			event = new MouseButtonEvent(x, y, new MouseButtonInfo(action.button(), 0));
-			if (!screen.mouseDragged(event, x - previousX, y - previousY)) {
-				throw new IllegalStateException("Backpack drag was not handled");
+		try {
+			for (SlotRef slotRef : action.slotRefs()) {
+				Slot slot = resolveSlot(menu, slotRef);
+				double x = getSlotCenterX(screen, slot);
+				double y = getSlotCenterY(screen, slot);
+				movePointerToSlot(screen, slot, x, y);
+				event = new MouseButtonEvent(x, y, button);
+				if (!screen.mouseDragged(event, x - previousX, y - previousY)) {
+					throw new IllegalStateException("Backpack drag was not handled at " + slotRef);
+				}
+				previousX = x;
+				previousY = y;
 			}
-			previousX = x;
-			previousY = y;
+		} finally {
+			VirtualInput.movePointer(event.x(), event.y());
+			screen.mouseReleased(event);
 		}
-		screen.mouseReleased(event);
 		assertMenuSlotLayout(scenario);
 		return true;
 	}
@@ -715,8 +724,8 @@ public final class BackpackStorageGuiRegressions {
 
 	private static Boolean openPlacedBackpack(ServerPlayer player, StorageGuiRegressionScenario scenario) {
 		BackpackContext.Block backpackContext = new BackpackContext.Block(getRegressionBackpackPos(player));
-		player.openMenu(new SimpleMenuProvider((windowId, inventory, openPlayer) -> new BackpackContainer(windowId, openPlayer, backpackContext),
-				Component.literal("Storage GUI Regression: " + scenario.name())), backpackContext::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((windowId, inventory, openPlayer) -> new BackpackContainer(windowId, openPlayer, backpackContext),
+				Component.literal("Storage GUI Regression: " + scenario.name()), backpackContext::toBuffer));
 		return true;
 	}
 
@@ -840,11 +849,30 @@ public final class BackpackStorageGuiRegressions {
 		BackpackScreen screen = getOpenBackpackScreen();
 		double x = getSlotCenterX(screen, slot);
 		double y = getSlotCenterY(screen, slot);
-		MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
+		movePointerToSlot(screen, slot, x, y);
+		MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(toScreenButton(button), 0));
 		if (!screen.mouseClicked(event, false)) {
-			throw new IllegalStateException("Backpack upgrade slot click was not handled");
+			throw new IllegalStateException("Backpack click was not handled at slot " + slot.index);
 		}
 		screen.mouseReleased(event);
+	}
+
+	private static void movePointerToSlot(BackpackScreen screen, Slot slot, double x, double y) {
+		VirtualInput.movePointer(x, y);
+		Slot hovered = screen.getRawHoveredSlot();
+		if (hovered != slot) {
+			throw new IllegalStateException(
+					"Backpack pointer at " + x + "," + y + " expected slot " + slot.index + " but hovered " + (hovered == null ? "none" : hovered.index));
+		}
+	}
+
+	// The scenario uses container click data (e.g. THROW), not physical mouse button IDs.
+	private static int toScreenButton(int button) {
+		return switch (button) {
+			case 0 -> InputConstants.MOUSE_BUTTON_LEFT;
+			case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
+			default -> throw new IllegalArgumentException("Invalid container click button: " + button);
+		};
 	}
 
 	private static StorageGuiRegressionSuite loadSuite() {

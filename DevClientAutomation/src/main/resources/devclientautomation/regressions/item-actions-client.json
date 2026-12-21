@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "suiteId": "item-actions-client",
+  "requires": [],
+  "isolation": "testCell",
+  "tests": [
+    {
+      "id": "raw-hover-highlight-renders-server-target-guide",
+      "tags": ["item-actions", "input", "render"],
+      "timeoutTicks": 220,
+      "steps": [
+        {"id":"select-decoy-slot","action":"player.selectHotbarSlot","args":{"slot":0}},
+        {"id":"highlight-through-live-menu","action":"assert.itemActionsHighlight"}
+      ]
+    }
+  ]
+}

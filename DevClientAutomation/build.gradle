@@ -10,7 +10,7 @@ plugins {
 }
 
 def sharedCodeQualityScript = file('../gradle/code-quality.gradle')
-apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/code-quality.gradle'
+apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.4/gradle/code-quality.gradle'
 
 idea {
     module {
@@ -192,8 +192,12 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    systemProperty 'devclientautomation.testProjectDirectory', projectDir.absolutePath
     doFirst {
-        workingDir projectDir
+        // FML creates local configuration and embedded-jar caches in the test runtime directory.
+        def runtimeDirectory = layout.buildDirectory.dir('test-runtime').get().asFile
+        runtimeDirectory.mkdirs()
+        workingDir runtimeDirectory
     }
     testLogging {
         events "passed", "skipped", "failed"

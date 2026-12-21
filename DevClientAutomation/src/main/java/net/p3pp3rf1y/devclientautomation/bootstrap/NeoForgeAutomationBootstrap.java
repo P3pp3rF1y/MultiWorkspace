@@ -12,6 +12,7 @@ import net.p3pp3rf1y.devclientautomation.DevClientAutomation;
 import net.p3pp3rf1y.devclientautomation.demo.DemoCommand;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.regression.RegressionCoordinator;
+import net.p3pp3rf1y.devclientautomation.regression.actions.FluidOrientationFixtures;
 import net.p3pp3rf1y.devclientautomation.scenarios.backpacks.BackpackLinkedStoragePerformanceRegression;
 
 @Mod(value = DevClientAutomation.MOD_ID, dist = Dist.CLIENT)
@@ -19,6 +20,7 @@ public final class NeoForgeAutomationBootstrap {
 	private boolean startupAudioApplied;
 
 	public NeoForgeAutomationBootstrap(IEventBus modBus) {
+		FluidOrientationFixtures.register(modBus);
 		modBus.addListener(this::clientSetup);
 		NeoForge.EVENT_BUS.addListener(this::clientTick);
 		DemoCommand.init();

@@ -60,9 +60,9 @@
       {"id":"open-valid-parent","action":"player.useHeldItem","args":{}},
       {"id":"valid-parent-menu","action":"await.menu","args":{"kind":"backpackItem"}},
       {"id":"insert-valid-child","action":"menu.clickStorageSlot","args":{"area":"player","slot":10,"click":"quickMove"}},
-      {"id":"valid-child-in-parent","action":"assert.linkedItemContents","args":{"slot":0,"count":1}},
       {"id":"close-valid-parent","action":"menu.close","args":{}},
-      {"id":"valid-parent-closed","action":"await.menuClosed","args":{}}
+      {"id":"valid-parent-closed","action":"await.menuClosed","args":{}},
+      {"id":"valid-child-in-parent","action":"assert.linkedItemContents","args":{"slot":0,"count":1}}
     ]
   }]
 }

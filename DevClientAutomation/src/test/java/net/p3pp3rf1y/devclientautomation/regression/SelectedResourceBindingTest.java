@@ -43,11 +43,25 @@ class SelectedResourceBindingTest {
 		assertEquals(Set.of("backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
 				"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json", "controller-deposit.json",
 				"tier-upgrade-recipes.json", "vanilla-double-chest-upgrade.json", "linked-storage-sorting.json", "backpack-crafting.json",
-				"storage-break-drop-limit.json", "jei-recipe-transfer.json", "storage-compression.json", "storage-tanks-sable.json",
-				"storage-packed-chest-waterlogging.json", "linked-pump-fluid-transfer.json"), unselectedEntries);
-		assertEquals(41, entries.size());
-		assertEquals(20, backpackCases);
+				"backpack-crafting-tweaks.json", "storage-break-drop-limit.json", "jei-recipe-transfer.json", "storage-compression.json",
+				"storage-tanks-sable.json", "storage-packed-chest-waterlogging.json", "linked-pump-fluid-transfer.json", "item-actions-client.json",
+				"fluid-orientation.json", "reliquary-curios.json"), unselectedEntries);
+		assertEquals(45, entries.size());
+		assertEquals(22, backpackCases);
 		assertEquals(2, storageCases);
+	}
+
+	@Test
+	void curiosProofIsDedicatedAndTyped() throws IOException {
+		RegressionSuite suite = RegressionSuiteParser.parse(JsonParser.parseString(resource("reliquary-curios.json")).getAsJsonObject(),
+				new RegressionActionRegistry());
+		assertEquals("reliquary-curios", suite.suiteId());
+		assertEquals(1, suite.tests().size());
+		RegressionTest test = suite.tests().getFirst();
+		assertEquals("capabilities-and-worn-cloak", test.id());
+		assertEquals(2, test.steps().size());
+		assertEquals("fixture.player.setGameMode", test.steps().getFirst().action().action().metadata().id());
+		assertEquals("assert.reliquaryCurios", test.steps().getLast().action().action().metadata().id());
 	}
 
 	@Test

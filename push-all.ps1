@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 $workspaceRoot = $PSScriptRoot
 
 $owner        = "P3pp3rF1y"
-$branch       = "26.3"
+$branch       = "26.4"
 $workflowPath = ".github/workflows/gradle.yml"
 
 # Polling behavior

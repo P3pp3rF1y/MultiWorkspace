@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id 'java-library'
     id 'idea'
@@ -10,7 +12,7 @@ plugins {
 }
 
 def sharedCodeQualityScript = file('../gradle/code-quality.gradle')
-apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/code-quality.gradle'
+apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.4/gradle/code-quality.gradle'
 
 idea {
     module {
@@ -141,11 +143,23 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 def recipeViewer = (findProperty("recipe_viewer") ?: "jei").toString()
 def minimalDevClientRuntime = (findProperty("dev_client_minimal_runtime") ?: "false").toString().toBoolean()
-def curiosDevClientRuntime = (findProperty("dev_client_curios_runtime") ?: "true").toString().toBoolean()
+// Normal clients include available integrations. Minimal runs retain explicit variant controls.
+def curiosDevClientRuntime = (findProperty("dev_client_curios_runtime") ?: !minimalDevClientRuntime).toString().toBoolean()
+def craftingTweaksDevClientRuntime = (findProperty("dev_client_crafting_tweaks_runtime") ?: !minimalDevClientRuntime).toString().toBoolean()
 def regressionClientGameDirectory = findProperty("dev_client_regression_game_directory")?.toString()
 def disposableRuntimeDirectory = findProperty("dev_client_disposable_runtime_directory")?.toString()
 def disposableRuntimeId = findProperty("dev_client_disposable_runtime_id")?.toString()
 def disposableWorldName = findProperty("dev_client_disposable_world_name")?.toString()
+def flightRecordingSettings = findProperty("dev_client_flight_recording_settings")?.toString()
+
+def flightRecordingPath = { String value ->
+    String normalized = value?.replace('\\', '/')
+    if (!(normalized ==~ /[A-Za-z]:\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*/) ||
+            normalized.substring(3).split('/').any { it.endsWith('.') || it ==~ /(?i)(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\..*)?/ }) {
+        throw new GradleException('Flight recording requires an unambiguous drive-local ASCII settings and runtime path.')
+    }
+    return file(normalized)
+}
 
 neoForge {
     version = project.neo_version
@@ -183,6 +197,32 @@ neoForge {
                 systemProperty 'devclientautomation.disposableRuntimeDirectory', disposableRuntimeDirectory
                 systemProperty 'devclientautomation.disposableRuntimeId', disposableRuntimeId
                 systemProperty 'devclientautomation.disposableWorldName', disposableWorldName
+            }
+            if (flightRecordingSettings != null) {
+                if (!minimalDevClientRuntime || !disposableRuntimeId?.trim() || !disposableWorldName?.trim()) {
+                    throw new GradleException('Flight recording requires an owned minimal regression client.')
+                }
+                def settings = flightRecordingPath(flightRecordingSettings).canonicalFile
+                def runtime = flightRecordingPath(disposableRuntimeDirectory).canonicalFile
+                def gameDir = flightRecordingPath(regressionClientGameDirectory).canonicalFile
+                def manifestFile = new File(runtime, 'dev-client-disposable-runtime.json')
+                if (!settings.isFile() || !settings.name.toLowerCase(Locale.ROOT).endsWith('.jfc') ||
+                        runtime != gameDir || !manifestFile.isFile() || new File(runtime, 'dev-client-disposable-runtime.quarantined').exists()) {
+                    throw new GradleException('Flight recording requires a .jfc file and a matching active disposable runtime.')
+                }
+                def manifest = new JsonSlurper().parse(manifestFile)
+                if (!(manifest instanceof Map) || !(manifest.path instanceof String) || manifest.state != 'active' ||
+                        manifest.id != disposableRuntimeId || manifest.worldName != disposableWorldName ||
+                        flightRecordingPath(manifest.path).canonicalFile != runtime) {
+                    throw new GradleException('Flight recording requires a matching active disposable runtime manifest.')
+                }
+                def recordings = new File(runtime, 'flight-recordings')
+                if (!recordings.isDirectory() || recordings.canonicalFile.parentFile != runtime) {
+                    throw new GradleException('Flight recording requires a launcher-created flight-recordings directory.')
+                }
+                def settingsPath = flightRecordingPath(settings.path).path.replace('\\', '/')
+                def recordingsPath = flightRecordingPath(recordings.canonicalPath).path.replace('\\', '/')
+                jvmArgument "-XX:StartFlightRecording=settings=${settingsPath},disk=true,dumponexit=true,filename=${recordingsPath}/client-%p.jfr"
             }
             systemProperty 'mixin.debug.export', 'true'
             systemProperty 'mixin.debug.export.decompile', 'true'
@@ -287,12 +327,30 @@ dependencies {
         runtimeOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
     }
 
+    if (craftingTweaksDevClientRuntime) {
+        runtimeOnly "net.blay09.mods:balm-neoforge:${balm_version}"
+        runtimeOnly "net.blay09.mods:craftingtweaks-neoforge:${craftingtweaks_version}"
+    }
+
     // Drop extra test mods into workspace/local-mods to load them in dev runs.
     if (!minimalDevClientRuntime) {
         runtimeOnly fileTree(dir: 'local-mods', include: ['*.jar'])
         if (comforts_version) {
             runtimeOnly "maven.modrinth:comforts:${comforts_version}"
         }
+        runtimeOnly "maven.modrinth:sodium:${sodium_version}"
+        // JourneyMap 26.4-6.0.12 still references the removed RenderGuiLayerEvent.Pre on NeoForge 26.4.
+        // runtimeOnly "maven.modrinth:journeymap:${journeymap_version}"
+        runtimeOnly "maven.modrinth:geckolib:${geckolib_version}"
+        runtimeOnly "maven.modrinth:guideme:${guideme_version}"
+        runtimeOnly "maven.modrinth:resourceful-lib:${resourcefullib_version}"
+        runtimeOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
+        runtimeOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+        // KotlinLangForge 1rpE7ByS fails during language-loader startup: missing kotlin.jvm.internal.Intrinsics.
+        // Leave it and Fzzy Config disabled with Accessorify until a compatible loader is available.
+        // runtimeOnly "maven.modrinth:fzzy-config:${fzzy_config_version}"
+        // runtimeOnly "maven.modrinth:kotlin-lang-forge:${kotlinlangforge_version}"
+        runtimeOnly "net.blay09.mods:inventoryessentials-neoforge:${inventoryessentials_version}"
 /*
     runtimeOnly "maven.modrinth:iris:${iris_version}"
     runtimeOnly "maven.modrinth:sodium:${sodium_version}"
@@ -306,17 +364,15 @@ dependencies {
 
 //    runtimeOnly "curse.maven:enderio-64578:7958101"
 
-    runtimeOnly "curse.maven:jade-324717:${jade_cf_file_id}"
+    runtimeOnly "maven.modrinth:jade:${jade_version}"
     //runtimeOnly "curse.maven:embeddium-908741:5213210"
 //    runtimeOnly "curse.maven:easyvillagers-400514:7856418"
 //    runtimeOnly "curse.maven:blurplus-393563:7830008"
 //    runtimeOnly "curse.maven:midnightlib-488090:7811718"
 //    runtimeOnly "curse.maven:cyclopscore-232758:7894547"
-    // TerraBlender 26.3.0.0.7 references the removed DataPackRegistryEvent.NewRegistry
-    // on all published NeoForge 26.3 builds; its worldgen dependents cannot load yet.
-//    runtimeOnly "maven.modrinth:biomes-o-plenty:${biomesoplenty_version}"
-//    runtimeOnly "maven.modrinth:glitchcore:${glitchcore_version}"
-//    runtimeOnly "maven.modrinth:terrablender:${terrablender_version}"
+    runtimeOnly "maven.modrinth:biomes-o-plenty:${biomesoplenty_version}"
+    runtimeOnly "maven.modrinth:glitchcore:${glitchcore_version}"
+    runtimeOnly "maven.modrinth:terrablender:${terrablender_version}"
 /*
     runtimeOnly "com.tterrag.registrate:Registrate:${registrate_version}"
 */
@@ -324,20 +380,14 @@ dependencies {
 //    runtimeOnly "maven.modrinth:iceberg:${iceberg_version}"
 //    runtimeOnly "maven.modrinth:prism-lib:${prism_version}"
 //    runtimeOnly "maven.modrinth:open-parties-and-claims:${openpartiesandclaims_version}"
-    runtimeOnly "maven.modrinth:toms-storage:${toms_storage_version}"
+    // Tom's Storage fN3TfJQN failed on NeoForge 26.4.0.19-beta: missing DeferredClientRegister$MenuScreen.
+//    runtimeOnly "maven.modrinth:toms-storage:${toms_storage_version}"
     runtimeOnly "maven.modrinth:mouse-tweaks:${mousetweaks_version}"
 /*
     runtimeOnly "curse.maven:chipped-456956:${chipped_cf_file_id}"
     runtimeOnly "maven.modrinth:resourceful-lib:${resourcefullib_version}"
     runtimeOnly "curse.maven:athena-841890:${athena_cf_file_id}"
 */
-    // if (!curiosDevClientRuntime) {
-    //     runtimeOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
-    // }
-    // Balm 26.3.0.2 and 26.3.0.3-SNAPSHOT still implement the old BiomeModifier signature;
-    // Crafting Tweaks and TrashSlot depend on it and crash the integrated server for now.
-//    runtimeOnly "net.blay09.mods:balm-neoforge:${balm_version}"
-//    runtimeOnly "net.blay09.mods:craftingtweaks-neoforge:${craftingtweaks_version}"
 /*
     runtimeOnly "curse.maven:caelus-308989:${caelus_cf_file_id}"
     runtimeOnly "curse.maven:mekanismgenerators-268566:${mekanismgenerators_cf_file_id}"
@@ -360,16 +410,15 @@ dependencies {
 */
 //        runtimeOnly "curse.maven:guideme-1173950:8129704"
 //        runtimeOnly "curse.maven:AE2-223794:8129795"
-    // Construction Sticks 5.0.0 intermittently fails to decode its smithing recipe on 26.3.
-//    runtimeOnly "maven.modrinth:construction-sticks:${constructionsticks_version}"
+    runtimeOnly "maven.modrinth:construction-sticks:${constructionsticks_version}"
 
-//    runtimeOnly "curse.maven:spark-361579:5971514"
+    runtimeOnly "maven.modrinth:spark:${spark_version}"
 
 /*
     runtimeOnly "curse.maven:craftingstation-318551:5569165"
 
 */
-//    runtimeOnly "net.blay09.mods:trashslot-neoforge:${trashslot_version}"
+    runtimeOnly "net.blay09.mods:trashslot-neoforge:${trashslot_version}"
     // runtimeOnly "com.refinedmods.refinedstorage:refinedstorage-neoforge:${rs_version}"
     //runtimeOnly "curse.maven:accessories-938917:${accessories_cf_file_id}"
     //runtimeOnly "curse.maven:owolib-532610:${owolib_cf_file_id}"
@@ -388,20 +437,17 @@ dependencies {
 
     switch (recipeViewer) {
         case "emi":
-            runtimeOnly "dev.emi:emi-neoforge:${emi_version}"
-            break
+            throw new GradleException("EMI is unsupported on Minecraft 26.4: the pinned EMI build fails during mixin startup. Use jei or none.")
         case "rei":
-            runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
-            compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
-            runtimeOnly "dev.architectury:architectury-neoforge:${architectury_version}"
-            break
+            throw new GradleException("REI is unsupported on Minecraft 26.4: the pinned REI build calls the removed Mth.clamp(double, double, double) during screen initialization. Use jei or none.")
         case "jei":
             runtimeOnly "mezz.jei:jei-${jei_mc_version}:${jei_version}"
+    runtimeOnly "net.mezzdev.config:mezz_config-26.4-neoforge:0.7.5"
             break
         case "none":
             break
         default:
-            throw new GradleException("Unsupported recipe_viewer '${recipeViewer}'. Use emi, rei, jei, or none.")
+            throw new GradleException("Unsupported recipe_viewer '${recipeViewer}'. Use jei or none.")
     }
 
     //runtimeOnly "curse.maven:etf-568563:5921308"

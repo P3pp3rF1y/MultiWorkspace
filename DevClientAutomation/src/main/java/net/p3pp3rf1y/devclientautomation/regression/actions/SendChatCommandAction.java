@@ -37,7 +37,7 @@ public final class SendChatCommandAction extends TypedRegressionAction<SendChatC
 				}
 				ChatScreen chat = new ChatScreen("/" + arguments.command(), false);
 				context.minecraft().gui.setScreen(chat);
-				KeyEvent enter = new KeyEvent(InputConstants.KEY_RETURN, 0, 0);
+				KeyEvent enter = new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false);
 				if (!ClientHooks.onScreenKeyPressedPre(chat, enter)) {
 					chat.keyPressed(enter);
 				}

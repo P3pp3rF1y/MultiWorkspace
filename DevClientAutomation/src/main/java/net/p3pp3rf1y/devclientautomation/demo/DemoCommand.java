@@ -16,10 +16,14 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.commands.arguments.item.ItemInput;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -100,19 +104,19 @@ public class DemoCommand {
 		NeoForge.EVENT_BUS.addListener(DemoPlayback::tick);
 	}
 
-	private static void registerCommands(RegisterCommandsEvent event) {
+	static void registerCommands(RegisterCommandsEvent event) {
 		CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 		var lookedAtContainer = Commands.literal("lookedAt")
 				.then(Commands.literal("clear").executes(context -> clearLookedAtContainer(context.getSource(), true)))
-				.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgumentType.integer(0))
-						.then(Commands.argument("item", ItemArgument.item(event.getBuildContext()))
-								.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+				.then(Commands.literal("set")
+						.then(Commands.argument("slot", IntegerArgument.integer(0))
+								.then(Commands.argument("item", ItemArgument.item()).then(Commands.argument("count", IntegerArgument.integer(1, 64))
 										.executes(context -> setLookedAtContainerSlot(context.getSource(), IntegerArgumentType.getInteger(context, "slot"),
 												ItemArgument.getItem(context, "item"), IntegerArgumentType.getInteger(context, "count"), false, true))))))
 				.then(Commands.literal("only")
-						.then(Commands.argument("slot", IntegerArgumentType.integer(0))
-								.then(Commands.argument("item", ItemArgument.item(event.getBuildContext()))
-										.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+						.then(Commands.argument("slot", IntegerArgument.integer(0))
+								.then(Commands.argument("item", ItemArgument.item())
+										.then(Commands.argument("count", IntegerArgument.integer(1, 64))
 												.executes(context -> setLookedAtContainerSlot(context.getSource(),
 														IntegerArgumentType.getInteger(context, "slot"), ItemArgument.getItem(context, "item"),
 														IntegerArgumentType.getInteger(context, "count"), true, true))))));
@@ -122,57 +126,55 @@ public class DemoCommand {
 						.then(Commands.literal("clear")
 								.executes(context -> clearContainer(context.getSource(), context.getSource().getLevel().dimension().identifier().toString(),
 										BlockPosArgument.getLoadedBlockPos(context, "pos"), true)))
-						.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgumentType.integer(0)).then(Commands
-								.argument("item", ItemArgument.item(event.getBuildContext()))
-								.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
-										.executes(context -> setContainerSlot(
-												context.getSource(), context.getSource().getLevel().dimension().identifier().toString(),
+						.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgument.integer(0))
+								.then(Commands.argument("item", ItemArgument.item()).then(Commands.argument("count", IntegerArgument.integer(1, 64))
+										.executes(context -> setContainerSlot(context.getSource(),
+												context.getSource().getLevel().dimension().identifier().toString(),
 												BlockPosArgument.getLoadedBlockPos(context, "pos"), IntegerArgumentType.getInteger(context, "slot"),
 												ItemArgument.getItem(context, "item"), IntegerArgumentType.getInteger(context, "count"), false, true))))))
-						.then(Commands.literal("only").then(Commands.argument("slot", IntegerArgumentType.integer(0)).then(Commands
-								.argument("item", ItemArgument.item(event.getBuildContext()))
-								.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+						.then(Commands.literal("only").then(Commands.argument("slot", IntegerArgument.integer(0))
+								.then(Commands.argument("item", ItemArgument.item()).then(Commands.argument("count", IntegerArgument.integer(1, 64))
 										.executes(context -> setContainerSlot(context.getSource(),
 												context.getSource().getLevel().dimension().identifier().toString(),
 												BlockPosArgument.getLoadedBlockPos(context, "pos"), IntegerArgumentType.getInteger(context, "slot"),
 												ItemArgument.getItem(context, "item"), IntegerArgumentType.getInteger(context, "count"), true, true)))))));
 
 		var nearbyStorageTarget = Commands.literal("nearby").then(Commands.literal("list").executes(context -> listNearbyStorageTargets(context.getSource())))
-				.then(Commands.argument("index", IntegerArgumentType.integer(0))
+				.then(Commands.argument("index", IntegerArgument.integer(0))
 						.then(Commands.literal("clear")
 								.executes(context -> clearNearbyStorageTarget(context.getSource(), IntegerArgumentType.getInteger(context, "index"), true)))
-						.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgumentType.integer(0)).then(Commands
-								.argument("item", ItemArgument.item(event.getBuildContext()))
-								.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+						.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgument.integer(0))
+								.then(Commands.argument("item", ItemArgument.item()).then(Commands.argument("count", IntegerArgument.integer(1, 64))
 										.executes(context -> setNearbyStorageTargetSlot(context.getSource(), IntegerArgumentType.getInteger(context, "index"),
 												IntegerArgumentType.getInteger(context, "slot"), ItemArgument.getItem(context, "item"),
 												IntegerArgumentType.getInteger(context, "count"), false, true))))))
-						.then(Commands.literal("only").then(Commands.argument("slot", IntegerArgumentType.integer(0)).then(Commands
-								.argument("item", ItemArgument.item(event.getBuildContext()))
-								.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+						.then(Commands.literal("only").then(Commands.argument("slot", IntegerArgument.integer(0))
+								.then(Commands.argument("item", ItemArgument.item()).then(Commands.argument("count", IntegerArgument.integer(1, 64))
 										.executes(context -> setNearbyStorageTargetSlot(context.getSource(), IntegerArgumentType.getInteger(context, "index"),
 												IntegerArgumentType.getInteger(context, "slot"), ItemArgument.getItem(context, "item"),
 												IntegerArgumentType.getInteger(context, "count"), true, true)))))));
 
 		var nearestStorageTarget = Commands.literal("nearest")
-				.then(Commands.argument("x", DoubleArgumentType.doubleArg())
-						.then(Commands.argument("y", DoubleArgumentType.doubleArg()).then(Commands
-								.argument("z", DoubleArgumentType.doubleArg()).then(Commands.literal("clear").executes(context -> clearNearestStorageTarget(
-										context.getSource(),
-										new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
-												DoubleArgumentType.getDouble(context, "z")),
-										true)))
-								.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgumentType.integer(0)).then(Commands.argument("item",
-										ItemArgument.item(event.getBuildContext())).then(
-												Commands.argument("count", IntegerArgumentType.integer(1, 64))
+				.then(Commands.argument("x", DoubleArgument.doubleArg())
+						.then(Commands.argument("y", DoubleArgument.doubleArg()).then(Commands
+								.argument("z",
+										DoubleArgument.doubleArg())
+								.then(Commands.literal("clear")
+										.executes(context -> clearNearestStorageTarget(context.getSource(),
+												new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
+														DoubleArgumentType.getDouble(context, "z")),
+												true)))
+								.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgument.integer(0)).then(Commands.argument("item",
+										ItemArgument.item()).then(
+												Commands.argument("count", IntegerArgument.integer(1, 64))
 														.executes(context -> setNearestStorageTargetSlot(context.getSource(),
 																new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 																		DoubleArgumentType.getDouble(context, "z")),
 																IntegerArgumentType.getInteger(context, "slot"), ItemArgument.getItem(context, "item"),
 																IntegerArgumentType.getInteger(context, "count"), false, true))))))
-								.then(Commands.literal("only").then(Commands.argument("slot", IntegerArgumentType.integer(0))
-										.then(Commands.argument("item", ItemArgument.item(event.getBuildContext()))
-												.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+								.then(Commands.literal("only")
+										.then(Commands.argument("slot", IntegerArgument.integer(0)).then(Commands.argument("item", ItemArgument.item())
+												.then(Commands.argument("count", IntegerArgument.integer(1, 64))
 														.executes(context -> setNearestStorageTargetSlot(context.getSource(),
 																new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 																		DoubleArgumentType.getDouble(context, "z")),
@@ -181,63 +183,63 @@ public class DemoCommand {
 
 		var mobCatcher = Commands.literal("mobCatcher")
 				.then(Commands.literal("catchNearest")
-						.then(Commands.argument("selector", StringArgumentType.word())
+						.then(Commands.argument("selector", StringArgument.word())
 								.executes(context -> catchNearestMob(context.getSource(), StringArgumentType.getString(context, "selector"), 8D, true))
-								.then(Commands.argument("range", DoubleArgumentType.doubleArg(1D, 64D))
+								.then(Commands.argument("range", DoubleArgument.doubleArg(1D, 64D))
 										.executes(context -> catchNearestMob(context.getSource(), StringArgumentType.getString(context, "selector"),
 												DoubleArgumentType.getDouble(context, "range"), true)))))
 				.then(Commands.literal("catchNearby")
-						.then(Commands.argument("selector", StringArgumentType.word()).then(Commands.argument("count", IntegerArgumentType.integer(1, 20))
+						.then(Commands.argument("selector", StringArgument.word()).then(Commands.argument("count", IntegerArgument.integer(1, 20))
 								.executes(context -> catchNearbyMobs(context.getSource(), StringArgumentType.getString(context, "selector"),
 										IntegerArgumentType.getInteger(context, "count"), 8D, true))
-								.then(Commands.argument("range", DoubleArgumentType.doubleArg(1D, 64D))
+								.then(Commands.argument("range", DoubleArgument.doubleArg(1D, 64D))
 										.executes(context -> catchNearbyMobs(context.getSource(), StringArgumentType.getString(context, "selector"),
 												IntegerArgumentType.getInteger(context, "count"), DoubleArgumentType.getDouble(context, "range"), true))))))
 				.then(Commands.literal("releaseFirst").executes(context -> releaseFirstCapturedMob(context.getSource(), true)));
 
 		var playerLookAt = Commands.literal("lookAt")
-				.then(Commands.argument("x", DoubleArgumentType.doubleArg())
-						.then(Commands.argument("y", DoubleArgumentType.doubleArg())
-								.then(Commands.argument("z", DoubleArgumentType.doubleArg())
+				.then(Commands.argument("x", DoubleArgument.doubleArg())
+						.then(Commands.argument("y", DoubleArgument.doubleArg())
+								.then(Commands.argument("z", DoubleArgument.doubleArg())
 										.executes(context -> lookAt(context.getSource(),
 												new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 														DoubleArgumentType.getDouble(context, "z")),
 												20, true))
-										.then(Commands.argument("ticks", IntegerArgumentType.integer(1, 200))
+										.then(Commands.argument("ticks", IntegerArgument.integer(1, 200))
 												.executes(context -> lookAt(context.getSource(),
 														new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 																DoubleArgumentType.getDouble(context, "z")),
 														IntegerArgumentType.getInteger(context, "ticks"), true))))));
 
 		var playerLookAtEntity = Commands.literal("lookAtEntity")
-				.then(Commands.argument("selector", StringArgumentType.word())
+				.then(Commands.argument("selector", StringArgument.word())
 						.executes(context -> lookAtEntity(context.getSource(), StringArgumentType.getString(context, "selector"), 12D, 20, true))
-						.then(Commands.argument("range", DoubleArgumentType.doubleArg(1D, 64D))
+						.then(Commands.argument("range", DoubleArgument.doubleArg(1D, 64D))
 								.executes(context -> lookAtEntity(context.getSource(), StringArgumentType.getString(context, "selector"),
 										DoubleArgumentType.getDouble(context, "range"), 20, true))
-								.then(Commands.argument("ticks", IntegerArgumentType.integer(1, 200))
+								.then(Commands.argument("ticks", IntegerArgument.integer(1, 200))
 										.executes(context -> lookAtEntity(context.getSource(), StringArgumentType.getString(context, "selector"),
 												DoubleArgumentType.getDouble(context, "range"), IntegerArgumentType.getInteger(context, "ticks"), true)))));
 
 		var playerMoveTo = Commands.literal("moveTo")
-				.then(Commands.argument("x", DoubleArgumentType.doubleArg())
-						.then(Commands.argument("y", DoubleArgumentType.doubleArg())
-								.then(Commands.argument("z", DoubleArgumentType.doubleArg())
+				.then(Commands.argument("x", DoubleArgument.doubleArg())
+						.then(Commands.argument("y", DoubleArgument.doubleArg())
+								.then(Commands.argument("z", DoubleArgument.doubleArg())
 										.executes(context -> moveTo(context.getSource(),
 												new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 														DoubleArgumentType.getDouble(context, "z")),
 												200, true))
-										.then(Commands.argument("maxTicks", IntegerArgumentType.integer(1, 1000))
+										.then(Commands.argument("maxTicks", IntegerArgument.integer(1, 1000))
 												.executes(context -> moveTo(context.getSource(),
 														new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 																DoubleArgumentType.getDouble(context, "z")),
 														IntegerArgumentType.getInteger(context, "maxTicks"), true))))));
 
 		var playerMoveToLookingAt = Commands.literal("moveToLookingAt")
-				.then(Commands.argument("x", DoubleArgumentType.doubleArg()).then(Commands.argument("y", DoubleArgumentType.doubleArg())
-						.then(Commands.argument("z", DoubleArgumentType.doubleArg()).then(Commands.argument("lookX", DoubleArgumentType.doubleArg())
-								.then(Commands.argument("lookY", DoubleArgumentType.doubleArg()).then(Commands.argument("lookZ", DoubleArgumentType.doubleArg())
-										.then(Commands.argument("maxTicks", IntegerArgumentType.integer(1, 1000))
+				.then(Commands.argument("x", DoubleArgument.doubleArg()).then(Commands.argument("y", DoubleArgument.doubleArg())
+						.then(Commands.argument("z", DoubleArgument.doubleArg()).then(Commands.argument("lookX", DoubleArgument.doubleArg())
+								.then(Commands.argument("lookY", DoubleArgument.doubleArg()).then(Commands.argument("lookZ", DoubleArgument.doubleArg())
+										.then(Commands.argument("maxTicks", IntegerArgument.integer(1, 1000))
 												.executes(context -> moveToLookingAt(context.getSource(),
 														new Vec3(DoubleArgumentType.getDouble(context, "x"), DoubleArgumentType.getDouble(context, "y"),
 																DoubleArgumentType.getDouble(context, "z")),
@@ -247,65 +249,66 @@ public class DemoCommand {
 
 		var playerCommands = Commands.literal("player").then(Commands.literal("clearInventory").executes(context -> clearInventory(context.getSource(), true)))
 				.then(Commands.literal("hotbar")
-						.then(Commands.literal("set").then(Commands.argument("slot", IntegerArgumentType.integer(0, 8))
-								.then(Commands.argument("item", ItemArgument.item(event.getBuildContext()))
-										.then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+						.then(Commands.literal("set")
+								.then(Commands.argument("slot", IntegerArgument.integer(0, 8))
+										.then(Commands.argument("item", ItemArgument.item()).then(Commands.argument("count", IntegerArgument.integer(1, 64))
 												.executes(context -> setHotbar(context.getSource(), IntegerArgumentType.getInteger(context, "slot"),
 														ItemArgument.getItem(context, "item"), IntegerArgumentType.getInteger(context, "count"), true))))))
 						.then(Commands.literal("select")
-								.then(Commands.argument("slot", IntegerArgumentType.integer(0, 8))
+								.then(Commands.argument("slot", IntegerArgument.integer(0, 8))
 										.executes(context -> selectHotbar(context.getSource(), IntegerArgumentType.getInteger(context, "slot"), true)))))
 				.then(playerLookAt).then(playerLookAtEntity)
 				.then(Commands.literal("walkForward")
-						.then(Commands.argument("ticks", IntegerArgumentType.integer(1, 400))
+						.then(Commands.argument("ticks", IntegerArgument.integer(1, 400))
 								.executes(context -> walkForward(context.getSource(), IntegerArgumentType.getInteger(context, "ticks"), true))))
 				.then(playerMoveTo).then(playerMoveToLookingAt);
 
 		var segmentCommands = Commands.literal("segment")
 				.then(Commands.literal("record")
-						.then(Commands.argument("name", StringArgumentType.word())
+						.then(Commands.argument("name", StringArgument.word())
 								.executes(context -> recordOnly(context.getSource(), "segment record " + StringArgumentType.getString(context, "name")))))
 				.then(Commands.literal("stop").executes(context -> recordOnly(context.getSource(), "segment stop")));
 
 		var motionCommands = Commands.literal("motion").then(Commands.literal("status").executes(context -> motionRecordingStatus(context.getSource())))
 				.then(Commands.literal("record")
-						.then(Commands.argument("name", StringArgumentType.word())
+						.then(Commands.argument("name", StringArgument.word())
 								.executes(context -> startMotionRecording(context.getSource(), StringArgumentType.getString(context, "name")))))
 				.then(Commands.literal("recording").then(Commands.literal("stop").executes(context -> stopMotionRecording(context.getSource())))
 						.then(Commands.literal("start")
-								.then(Commands.argument("name", StringArgumentType.word())
+								.then(Commands.argument("name", StringArgument.word())
 										.executes(context -> startMotionRecording(context.getSource(), StringArgumentType.getString(context, "name"))))))
 				.then(Commands.literal("stop").executes(context -> stopMotionRecording(context.getSource())));
 
 		dispatcher.register(Commands.literal("demo")
 				.then(Commands.literal("new")
-						.then(Commands.argument("name", StringArgumentType.word())
+						.then(Commands.argument("name", StringArgument.word())
 								.executes(context -> newDemo(context.getSource(), StringArgumentType.getString(context, "name")))))
 				.then(Commands.literal("save").executes(context -> saveDemo(context.getSource())))
 				.then(Commands.literal("quiet").then(Commands.literal("on").executes(context -> setQuiet(context.getSource(), true)))
 						.then(Commands.literal("off").executes(context -> setQuiet(context.getSource(), false))))
 				.then(Commands.literal("wait")
-						.then(Commands.argument("ticks", IntegerArgumentType.integer(0))
+						.then(Commands.argument("ticks", IntegerArgument.integer(0))
 								.executes(context -> wait(context.getSource(), IntegerArgumentType.getInteger(context, "ticks"), true))))
 				.then(Commands.literal("run")
-						.then(Commands.argument("name", StringArgumentType.word()).suggests((context, builder) -> suggestDemoNames(builder))
+						.then(Commands.argument("name", StringArgument.word())
+								.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestDemoNames(builder)))
 								.executes(context -> runDemo(context.getSource(), StringArgumentType.getString(context, "name")))))
 				.then(Commands.literal("marker")
 						.then(Commands.literal("set")
-								.then(Commands.argument("name", StringArgumentType.word())
+								.then(Commands.argument("name", StringArgument.word())
 										.executes(context -> recordOnly(context.getSource(), "marker set " + StringArgumentType.getString(context, "name"))))))
 				.then(playerCommands).then(Commands.literal("container").then(lookedAtContainer).then(blockContainer))
 				.then(Commands.literal("storageTarget").then(nearbyStorageTarget).then(nearestStorageTarget)).then(mobCatcher)
-				.then(Commands.literal("backpack").then(Commands.literal("giveConfigured").then(Commands.argument("mode", StringArgumentType.word())
+				.then(Commands.literal("backpack").then(Commands.literal("giveConfigured").then(Commands.argument("mode", StringArgument.word())
 						.executes(context -> giveConfiguredBackpack(context.getSource(), StringArgumentType.getString(context, "mode"), List.of(), true))
 						.then(Commands.literal("items")
-								.then(Commands.argument("items", StringArgumentType.greedyString())
+								.then(Commands.argument("items", StringArgument.greedyString())
 										.executes(context -> giveConfiguredBackpack(context.getSource(), StringArgumentType.getString(context, "mode"),
 												parseItemSeeds(StringArgumentType.getString(context, "items")), true))))))
 						.then(Commands.literal("open").executes(context -> openBackpack(context.getSource(), true))))
 				.then(Commands.literal("step").then(Commands.literal("closeScreen").executes(context -> closeScreen(context.getSource(), true)))
 						.then(Commands.literal("keybind")
-								.then(Commands.argument("action", StringArgumentType.word()).executes(
+								.then(Commands.argument("action", StringArgument.word()).executes(
 										context -> triggerKeybindAction(context.getSource(), StringArgumentType.getString(context, "action"), true)))))
 				.then(segmentCommands).then(motionCommands));
 	}
@@ -1040,7 +1043,7 @@ public class DemoCommand {
 
 	private static float smoothApproachDegrees(float current, float target, float fraction, float maxStep) {
 		float delta = Mth.wrapDegrees(target - current);
-		float step = Mth.clamp(delta * fraction, -maxStep, maxStep);
+		float step = Math.clamp(delta * fraction, -maxStep, maxStep);
 		return current + step;
 	}
 
@@ -1082,7 +1085,7 @@ public class DemoCommand {
 	}
 
 	private static float easeInOut(float progress) {
-		float clampedProgress = Mth.clamp(progress, 0F, 1F);
+		float clampedProgress = Math.clamp(progress, 0F, 1F);
 		float remaining = 1F - clampedProgress;
 		return 1F - remaining * remaining * remaining * remaining;
 	}
@@ -1477,7 +1480,7 @@ public class DemoCommand {
 			float targetFrameYaw = interpolateDegrees(startYaw, targetYaw, progress);
 			float targetFramePitch = Mth.lerp(progress, startPitch, targetPitch);
 			yaw = approachDegrees(yaw, targetFrameYaw, MAX_FRAME_YAW_STEP);
-			pitch += Mth.clamp(targetFramePitch - pitch, -MAX_FRAME_PITCH_STEP, MAX_FRAME_PITCH_STEP);
+			pitch += Math.clamp(targetFramePitch - pitch, -MAX_FRAME_PITCH_STEP, MAX_FRAME_PITCH_STEP);
 			event.setYaw(yaw);
 			event.setPitch(pitch);
 			rotatePlayer(player, yaw, pitch);
@@ -1631,7 +1634,7 @@ public class DemoCommand {
 
 		private boolean shouldLookAtTargetYet() {
 			double remainingDistance = horizontalDistance(currentPosition(player), target);
-			float moveProgress = (float) Mth.clamp(1D - remainingDistance / initialHorizontalDistance, 0D, 1D);
+			float moveProgress = (float) Math.clamp(1D - remainingDistance / initialHorizontalDistance, 0D, 1D);
 			return moveProgress >= 0.45F;
 		}
 	}
@@ -1865,8 +1868,8 @@ public class DemoCommand {
 			}
 			KeyMapping.set(key, true);
 			KeyMapping.click(key);
-			NeoForge.EVENT_BUS.post(new InputEvent.Key(new KeyEvent(key.getValue(), 0, SDLKeycode.SDL_KMOD_ALT), InputConstants.PRESS));
-			NeoForge.EVENT_BUS.post(new InputEvent.Key(new KeyEvent(key.getValue(), 0, SDLKeycode.SDL_KMOD_ALT), InputConstants.RELEASE));
+			NeoForge.EVENT_BUS.post(new InputEvent.Key(new KeyEvent(key.getValue(), 0, SDLKeycode.SDL_KMOD_ALT, false), InputConstants.PRESS));
+			NeoForge.EVENT_BUS.post(new InputEvent.Key(new KeyEvent(key.getValue(), 0, SDLKeycode.SDL_KMOD_ALT, false), InputConstants.RELEASE));
 			KeyMapping.set(key, false);
 		});
 		if (record) {

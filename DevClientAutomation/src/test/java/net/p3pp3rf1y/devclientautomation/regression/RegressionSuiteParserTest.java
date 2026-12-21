@@ -3,15 +3,18 @@ package net.p3pp3rf1y.devclientautomation.regression;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertInventoryCountAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertLinkedMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingMenuPresentationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertMovingStoragePresentationAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertNestedMovingStorageIdentityAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUnlinkedMovingStorageAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.AssertUpgradeSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.AwaitMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.BoundRegressionAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.CaptureNestedMovingStorageAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.ClickUpgradeSlotAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.CreateBackpackInMainHandAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.DestroyMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.MenuKind;
@@ -29,6 +32,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.SetMovingStorageUpgr
 import net.p3pp3rf1y.devclientautomation.regression.actions.SpawnMovingStorageAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.UseMovingStorageAction;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,32 +54,110 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RegressionSuiteParserTest {
 	@Test
+	void shiftCraftObservesGridAndResultExhaustionBeforeCountingTheBackpack() throws IOException {
+		try (InputStream stream = getClass().getResourceAsStream("/devclientautomation/regressions/backpack-crafting.json")) {
+			assertTrue(stream != null);
+			RegressionSuite suite = RegressionSuiteParser.parse(new String(stream.readAllBytes(), StandardCharsets.UTF_8), new RegressionActionRegistry());
+			assertEquals(6, suite.tests().size());
+			RegressionTest test = suite.tests().stream().filter(entry -> entry.id().equals("shift-craft-refills-grid-and-exhausts-storage")).findFirst()
+					.orElseThrow();
+			assertEquals(600, test.timeoutTicks());
+			List<RegressionStep> tail = test.steps().subList(test.steps().size() - 5, test.steps().size());
+			assertEquals(List.of("first-result", "shift-craft", "grid-exhausted", "result-exhausted", "all-twelve-planks"),
+					tail.stream().map(step -> step.id()).toList());
+			assertEquals(List.of("assert.upgradeSlot", "menu.clickUpgradeSlot", "assert.upgradeSlot", "assert.upgradeSlot", "assert.inventoryCount"),
+					tail.stream().map(step -> step.action().action().metadata().id()).toList());
+			assertEquals(
+					List.of(new AssertUpgradeSlotAction.Arguments(0, 9, "minecraft:oak_planks", 4, 100, 0),
+							new ClickUpgradeSlotAction.Arguments(0, 9, "quickMove", 0), new AssertUpgradeSlotAction.Arguments(0, 8, "minecraft:air", 0, 100, 0),
+							new AssertUpgradeSlotAction.Arguments(0, 9, "minecraft:air", 0, 100, 0),
+							new AssertInventoryCountAction.Arguments("backpack", "minecraft:oak_planks", 12, 0, 0, 0, true, "")),
+					tail.stream().map(step -> assertInstanceOf(BoundRegressionAction.class, step.action()).arguments()).toList());
+			assertEquals(1, test.steps().stream().filter(step -> step.action() instanceof BoundRegressionAction<?> bound
+					&& bound.arguments() instanceof ClickUpgradeSlotAction.Arguments click && click.click().equals("quickMove")).count());
+		}
+	}
+
+	@Test
+	void craftingTweaksSuiteGatesOnlyTheCompatCases() throws IOException {
+		RegressionSuite suite = RegressionSuiteParser.parse(readCraftingTweaksSuite(), new RegressionActionRegistry());
+		assertEquals(Set.of(), suite.requires());
+		assertEquals(List.of("crafting-menu-survives-reinitialize-reopen-and-disconnect", "crafting-buttons-survive-toggle-reinitialize-and-reopen",
+				"crafting-tweaks-actions-live-contracts"), suite.tests().stream().map(RegressionTest::id).toList());
+		assertEquals(List.of(Set.of(), Set.of("craftingtweaks"), Set.of("craftingtweaks")), suite.tests().stream().map(RegressionTest::requires).toList());
+		assertTrue(suite.tests().get(0).prepareTestCell());
+	}
+
+	@ParameterizedTest
+	@MethodSource("malformedCraftingTweakBindings")
+	void parseRejectsMalformedCraftingTweakBindings(MalformedBinding binding) throws IOException {
+		JsonObject suite = readCraftingTweaksSuite();
+		JsonObject step = suite.getAsJsonArray("tests").get(1).getAsJsonObject().getAsJsonArray("steps").asList().stream().map(entry -> entry.getAsJsonObject())
+				.filter(entry -> entry.get("id").getAsString().equals(binding.stepId())).findFirst().orElseThrow();
+		step.add("args", JsonParser.parseString(binding.arguments()));
+
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> RegressionSuiteParser.parse(suite, new RegressionActionRegistry()));
+
+		assertEquals(binding.message(), error.getMessage());
+	}
+
+	@Test
+	void craftingTweaksSuiteRejectsScalarCaseRequirements() throws IOException {
+		JsonObject suite = readCraftingTweaksSuite();
+		suite.getAsJsonArray("tests").get(1).getAsJsonObject().addProperty("requires", "craftingtweaks");
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> RegressionSuiteParser.parse(suite, new RegressionActionRegistry()));
+		assertEquals("Missing array requires on test crafting-buttons-survive-toggle-reinitialize-and-reopen", error.getMessage());
+	}
+
+	private JsonObject readCraftingTweaksSuite() throws IOException {
+		try (InputStream stream = getClass().getResourceAsStream("/devclientautomation/regressions/backpack-crafting-tweaks.json")) {
+			assertTrue(stream != null);
+			return JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+		}
+	}
+
+	private static Stream<MalformedBinding> malformedCraftingTweakBindings() {
+		return Stream.of(new MalformedBinding("opened-three", "{\"count\":\"3\"}", "Argument count on step opened-three must be numeric"),
+				new MalformedBinding("rotate", "{\"tweak\":\"mirror\"}", "Argument tweak on step rotate must be rotate, balance, or clear"),
+				new MalformedBinding("first-reinitialize", "{\"width\":\"same\"}", "Action on step first-reinitialize does not accept arguments"));
+	}
+
+	private record MalformedBinding(String stepId, String arguments, String message) {
+		@Override
+		public String toString() {
+			return stepId;
+		}
+	}
+
+	@Test
 	void indexedResourcesRetainCanonicalSuiteTestFixtureAndBackpackOrder() throws IOException {
 		try (InputStream stream = getClass().getResourceAsStream("/devclientautomation/regressions/index.json")) {
 			assertTrue(stream != null);
 			JsonArray index = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
 			List<String> indexedPaths = index.asList().stream().map(entry -> entry.getAsString()).toList();
 
-			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-sleeping.json", "backpack-filters.json",
-					"backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json", "reliquary-resurrection.json",
-					"inventory-interactions-keybind.json", "inventory-interactions-layout.json", "item-entity-action-conformance.json",
-					"backpack-create-disassembly.json", "storage-menu.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json",
-					"storage-tanks-inmotion.json", "storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json",
-					"vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json",
-					"controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json",
-					"linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json",
-					"linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json",
-					"linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json",
-					"jei-recipe-transfer.json"), indexedPaths);
-			assertEquals(41, indexedPaths.size());
+			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-crafting-tweaks.json", "backpack-cooking.json",
+					"backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
+					"reliquary-resurrection.json", "reliquary-curios.json", "inventory-interactions-keybind.json", "inventory-interactions-layout.json",
+					"item-actions-client.json", "fluid-orientation.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json",
+					"storage-menu.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json",
+					"storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "vanilla-double-chest-upgrade.json",
+					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
+					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
+					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
+					"linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json", "linked-storage-interoperability.json",
+					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json", "jei-recipe-transfer.json"),
+					indexedPaths);
+			assertEquals(45, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
-			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
+			Path resourceDirectory = Path.of(System.getProperty("devclientautomation.testProjectDirectory", "."), "src", "main", "resources",
+					"devclientautomation", "regressions");
 			try (Stream<Path> resources = Files.list(resourceDirectory)) {
 				List<String> physicalJson = resources.filter(path -> path.getFileName().toString().endsWith(".json")).map(path -> path.getFileName().toString())
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(42, physicalJson.size());
+				assertEquals(46, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -90,7 +173,8 @@ class RegressionSuiteParserTest {
 						fixtureCount += suite.getAsJsonObject("fixtures").size();
 					if (indexedPath.equals("backpack-menu.json")) {
 						assertEquals(
-								List.of("gold-to-diamond-to-netherite-uses-real-workstations", "iron-to-gold-to-diamond-uses-real-crafting-table",
+								List.of("number-key-swap-after-search-slot-reflow", "held-quickcraft-retains-first-slot-through-resize",
+										"gold-to-diamond-to-netherite-uses-real-workstations", "iron-to-gold-to-diamond-uses-real-crafting-table",
 										"vanilla-workstation-actions-execute-with-valid-fixture", "vanilla-workstation-actions-reject-invalid-context",
 										"vanilla-workstation-actions-cleanup-closes-screen", "vanilla-workstation-harness-cleanup-restores-baseline",
 										"held-backpack-tank-battery-swap-preserves-slot-layout", "held-backpack-memory-tank-shrink-restore",
@@ -121,8 +205,8 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(359, testCount);
-			assertEquals(34, fixtureCount);
+			assertEquals(370, testCount);
+			assertEquals(35, fixtureCount);
 		}
 	}
 

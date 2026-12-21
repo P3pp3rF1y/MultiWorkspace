@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
+import net.p3pp3rf1y.devclientautomation.regression.DisposableRuntime;
 
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -38,7 +39,7 @@ public final class ReopenWorldAction extends TypedRegressionAction<Boolean> {
 					original = context.minecraft().getSingleplayerServer();
 					world = context.onServerResult(player -> {
 						String name = player.level().getServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
-						if (!name.equals("Dev Client Automation Void Platform")) {
+						if (!name.equals("Dev Client Automation Void Platform") && !DisposableRuntime.isConfiguredWorldName(name)) {
 							throw RegressionActionFailure.infrastructure("world.reopen only operates on the dedicated automation world");
 						}
 						player.closeContainer();

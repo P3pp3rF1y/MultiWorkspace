@@ -62,7 +62,7 @@ public final class AssertChatCompletionAction extends TypedRegressionAction<Asse
 			}
 
 			private void pressTab() {
-				KeyEvent tab = new KeyEvent(InputConstants.KEY_TAB, 0, 0);
+				KeyEvent tab = new KeyEvent(InputConstants.KEY_TAB, 0, 0, false);
 				if (!ClientHooks.onScreenKeyPressedPre(chat, tab)) {
 					chat.keyPressed(tab);
 				}

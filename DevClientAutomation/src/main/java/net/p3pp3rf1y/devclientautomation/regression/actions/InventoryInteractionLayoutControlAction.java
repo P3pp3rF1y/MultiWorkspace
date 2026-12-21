@@ -40,7 +40,7 @@ public final class InventoryInteractionLayoutControlAction extends TypedRegressi
 					return RegressionActionProgress.PASSED;
 				}
 				if (arguments.control().equals("escape")) {
-					KeyEvent escape = new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0);
+					KeyEvent escape = new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false);
 					if (!ClientHooks.onScreenKeyPressedPre(screen, escape)) {
 						screen.keyPressed(escape);
 					}

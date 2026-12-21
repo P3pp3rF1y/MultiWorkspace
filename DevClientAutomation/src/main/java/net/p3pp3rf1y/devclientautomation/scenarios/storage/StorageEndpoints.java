@@ -1,7 +1,9 @@
 package net.p3pp3rf1y.devclientautomation.scenarios.storage;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
+import net.minecraft.core.BlockPos;
 import net.p3pp3rf1y.devclientautomation.bridge.EndpointRegistry;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.DisplaySide;
 import org.slf4j.Logger;
@@ -133,8 +135,43 @@ public final class StorageEndpoints {
 
 	private static void linkedLimitedReloadStatus(HttpExchange exchange) throws IOException {
 		requireMethod(exchange, "POST");
-		UUID groupId = UUID.fromString(string(readObject(exchange), "groupId", ""));
-		sendJsonHandling(exchange, LOGGER, () -> StorageLinkedStorageRegression.linkedLimitedBarrelReloadProjectionStatus(groupId));
+		JsonObject request = readObject(exchange);
+		sendJsonHandling(exchange, LOGGER, () -> {
+			UUID groupId = linkedLimitedReloadGroupId(request);
+			BlockPos primaryPos = linkedLimitedReloadPrimaryPos(request);
+			return StorageLinkedStorageRegression.linkedLimitedBarrelReloadProjectionStatus(groupId, primaryPos);
+		});
+	}
+
+	static UUID linkedLimitedReloadGroupId(JsonObject request) {
+		String groupId = string(request, "groupId", "");
+		UUID id = UUID.fromString(groupId);
+		if (!id.toString().equalsIgnoreCase(groupId)) {
+			throw new IllegalArgumentException("Expected a complete groupId UUID");
+		}
+		return id;
+	}
+
+	static BlockPos linkedLimitedReloadPrimaryPos(JsonObject request) {
+		JsonElement primaryPos = request.get("primaryPos");
+		if (primaryPos == null || !primaryPos.isJsonObject()) {
+			throw new IllegalArgumentException("primaryPos must be an object with integer x, y and z");
+		}
+		JsonObject pos = primaryPos.getAsJsonObject();
+		return new BlockPos(requiredCoordinate(pos, "x"), requiredCoordinate(pos, "y"), requiredCoordinate(pos, "z"));
+	}
+
+	private static int requiredCoordinate(JsonObject pos, String axis) {
+		JsonElement coordinate = pos.get(axis);
+		if (coordinate == null || !coordinate.isJsonPrimitive() || !coordinate.getAsJsonPrimitive().isNumber()
+				|| !coordinate.getAsString().matches("-?(0|[1-9][0-9]*)")) {
+			throw new IllegalArgumentException("primaryPos." + axis + " must be an integer");
+		}
+		try {
+			return Integer.parseInt(coordinate.getAsString());
+		} catch (NumberFormatException e) {
+			throw new IllegalArgumentException("primaryPos." + axis + " is outside the int range", e);
+		}
 	}
 
 }

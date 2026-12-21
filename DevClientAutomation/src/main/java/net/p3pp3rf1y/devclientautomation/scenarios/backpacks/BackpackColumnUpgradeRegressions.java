@@ -18,6 +18,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.CapturedMob;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorage;
+import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayout;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayoutFitResult;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayoutFitter;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -195,11 +196,19 @@ public final class BackpackColumnUpgradeRegressions {
 		Map<Integer, String> beforeStableStacks = snapshotSlotStacks(inventory, scenario.stableSlots());
 		Map<String, String> beforeProtectedSettings = snapshotProtectedSettings(wrapper, scenario);
 		Map<UUID, String> beforeCapturedMobs = snapshotCapturedMobs(wrapper);
-		ColumnUpgradeSimulationResult simulationResult = simulateOperation(backpack, wrapper, scenario.upgradeItem(), scenario.operation());
-		wrapper = BackpackWrapper.fromStack(backpack);
+		ColumnUpgradeSimulationResult simulationResult = simulateOperation(wrapper, scenario.upgradeItem(), scenario.operation());
 		Map<String, Integer> afterStacks = snapshotStacks(wrapper.getInventoryHandler());
 		if (simulationResult.fits() != scenario.expectedFits()) {
 			return result(scenario, simulationResult.fits(), beforeStacks, afterStacks, "fit result mismatch");
+		}
+		int baseColumns = InventoryLayout.getBaseColumns(scenario.inventorySlots());
+		int rows = InventoryLayout.getNumberOfRows(scenario.inventorySlots());
+		boolean inserting = scenario.operation().equals("insert");
+		boolean retainsUpgrade = scenario.expectedFits() ? inserting : !inserting;
+		int expectedColumnsTaken = retainsUpgrade ? getUpgradeColumnsTaken(scenario.upgradeItem()) : 0;
+		int expectedSlots = scenario.inventorySlots() - expectedColumnsTaken * rows;
+		if (wrapper.getInventoryHandler().size() != expectedSlots || MobCatcherStorage.getColumns(wrapper) != baseColumns - expectedColumnsTaken) {
+			return result(scenario, simulationResult.fits(), beforeStacks, afterStacks, "unexpected inventory dimensions after column change");
 		}
 		if (!beforeProtectedStacks.equals(snapshotSlotStacks(wrapper.getInventoryHandler(), scenario.protectedSlots()))) {
 			return result(scenario, simulationResult.fits(), beforeStacks, afterStacks, "protected slot stack changed");
@@ -257,7 +266,7 @@ public final class BackpackColumnUpgradeRegressions {
 		}
 	}
 
-	private static ColumnUpgradeSimulationResult simulateOperation(ItemStack backpack, IBackpackWrapper wrapper, Item upgradeItem, String operation) {
+	private static ColumnUpgradeSimulationResult simulateOperation(IBackpackWrapper wrapper, Item upgradeItem, String operation) {
 		int currentColumnsTaken = wrapper.getColumnsTaken();
 		int columnsTaken = getUpgradeColumnsTaken(upgradeItem);
 		int targetColumnsTaken = switch (operation) {
@@ -267,7 +276,7 @@ public final class BackpackColumnUpgradeRegressions {
 		};
 		int rows = wrapper.getNumberOfSlotRows();
 		int baseSlots = wrapper.getInventoryHandler().size() + currentColumnsTaken * rows;
-		int baseColumns = baseSlots <= 81 ? 9 : 12;
+		int baseColumns = InventoryLayout.getBaseColumns(baseSlots);
 		int currentColumns = baseColumns - currentColumnsTaken;
 		int targetColumns = baseColumns - targetColumnsTaken;
 		InventoryLayoutFitResult fitResult = InventoryLayoutFitter.fit(wrapper.getInventoryLayoutParts(currentColumns, targetColumns),
@@ -285,7 +294,7 @@ public final class BackpackColumnUpgradeRegressions {
 		wrapper.getUpgradeHandler().setStackInSlot(0, operation.equals("insert") ? new ItemStack(upgradeItem) : ItemStack.EMPTY);
 		wrapper.getUpgradeHandler().saveInventory();
 		wrapper.getInventoryHandler().saveInventory();
-		BackpackWrapper.fromStack(backpack).getInventoryHandler().saveInventory();
+		// onContentsUpdated rebuilds the handlers above without reapplying the diamond item's configured size to this fixture.
 		return new ColumnUpgradeSimulationResult(true);
 	}
 

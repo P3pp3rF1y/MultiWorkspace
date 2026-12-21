@@ -42,7 +42,7 @@ public abstract class TickRegressionActionExecution implements RegressionActionE
 		comparison = Map.of("expected", expected, "actual", actual);
 	}
 
-	protected final RegressionActionProgress await(CompletableFuture<Void> future) {
+	protected final RegressionActionProgress await(CompletableFuture<?> future) {
 		if (!future.isDone()) {
 			return RegressionActionProgress.WAITING;
 		}

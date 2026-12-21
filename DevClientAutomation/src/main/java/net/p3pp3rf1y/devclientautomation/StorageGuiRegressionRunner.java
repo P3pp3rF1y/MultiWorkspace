@@ -17,7 +17,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
@@ -36,6 +35,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.CapturedMob;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorage;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SophisticatedMenuProvider;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -672,8 +672,8 @@ final class StorageGuiRegressionRunner {
 		ServerLevel level = (ServerLevel) player.level();
 		BlockPos pos = getRegressionBackpackPos(player);
 		BackpackContext.Block backpackContext = new BackpackContext.Block(pos);
-		player.openMenu(new SimpleMenuProvider((windowId, inventory, openPlayer) -> new BackpackContainer(windowId, openPlayer, backpackContext),
-				Component.literal("Storage GUI Regression: " + scenario.name())), backpackContext::toBuffer);
+		player.openMenu(new SophisticatedMenuProvider((windowId, inventory, openPlayer) -> new BackpackContainer(windowId, openPlayer, backpackContext),
+				Component.literal("Storage GUI Regression: " + scenario.name()), backpackContext::toBuffer));
 		level.gameEvent(player, GameEvent.CONTAINER_OPEN, pos);
 		return true;
 	}
