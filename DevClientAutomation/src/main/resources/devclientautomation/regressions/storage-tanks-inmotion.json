@@ -79,7 +79,10 @@
       {"id":"matching-fluid-allowed","action":"capability.tankFluid","args":{"moving":"secondary","amount":1000}},
       {"id":"wrong-fluid-rejected","action":"capability.tankFluid","args":{"moving":"secondary","fluid":"minecraft:lava","amount":1000,"expected":0}},
       {"id":"locked-drain-allowed","action":"capability.tankFluid","args":{"moving":"secondary","amount":2000,"drain":true}},
-      {"id":"empty-rejects-again","action":"capability.tankFluid","args":{"moving":"secondary","amount":1000,"expected":0}},
+      {"id":"drained-lock-rejects-lava","action":"capability.tankFluid","args":{"moving":"secondary","fluid":"minecraft:lava","amount":1000,"expected":0}},
+      {"id":"drained-lock-refills-water","action":"capability.tankFluid","args":{"moving":"secondary","amount":1000}},
+      {"id":"refilled-secondary-stays-locked","action":"assert.movingTank","args":{"ref":"secondary","role":"secondary","amount":1000,"locked":true}},
+      {"id":"drain-refill","action":"capability.tankFluid","args":{"moving":"secondary","amount":1000,"drain":true}},
       {"id":"unlock-primary","action":"player.useMovingStorage","args":{"ref":"primary"}},
       {"id":"unlocked-primary-new-fluid","action":"capability.tankFluid","args":{"moving":"primary","fluid":"minecraft:lava","amount":1000}},
       {"id":"shared-fluid-local-lock","action":"assert.movingTank","args":{"ref":"secondary","role":"secondary","amount":1000,"locked":true}}
