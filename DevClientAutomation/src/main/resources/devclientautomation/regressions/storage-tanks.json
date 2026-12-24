@@ -200,7 +200,7 @@
       "tags":["tank","lock","manual"],
       "timeoutTicks":700,
       "steps":[
-        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:copper_tank"}},
+        {"id":"hold","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:copper_tank","count":2}},
         {"id":"base","action":"player.placeHeldBlock"},
         {"id":"await-base","action":"assert.tank","args":{"height":1}},
         {"id":"top","action":"player.placeHeldBlock","args":{"offset":[0,1,0]}},
@@ -214,8 +214,10 @@
         {"id":"matching","action":"capability.tankFluid","args":{"amount":500}},
         {"id":"other-fluid","action":"capability.tankFluid","args":{"amount":1000,"fluid":"minecraft:lava","expected":0}},
         {"id":"drain-locked","action":"capability.tankFluid","args":{"offset":[0,1,0],"amount":2500,"drain":true}},
-        {"id":"still-locked-empty","action":"capability.tankFluid","args":{"amount":1000,"expected":0}},
-        {"id":"empty","action":"assert.tank","args":{"amount":0}}
+        {"id":"drained-lock-rejects-lava","action":"capability.tankFluid","args":{"amount":1000,"fluid":"minecraft:lava","expected":0}},
+        {"id":"empty","action":"assert.tank","args":{"amount":0}},
+        {"id":"drained-lock-refills-water","action":"capability.tankFluid","args":{"amount":1000}},
+        {"id":"refilled","action":"assert.tank","args":{"amount":1000}}
       ]
     },
     {
