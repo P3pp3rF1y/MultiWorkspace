@@ -42,10 +42,11 @@
       {"id":"matching-fluid-allowed","action":"capability.mountedTankFluid","args":{"ref":"mounted","mode":"fill","fluid":"minecraft:water","amount":1000,"expected":1000}},
       {"id":"wrong-fluid-rejected","action":"capability.mountedTankFluid","args":{"ref":"mounted","mode":"fill","fluid":"minecraft:lava","amount":1000,"expected":0}},
       {"id":"locked-drain-allowed","action":"capability.mountedTankFluid","args":{"ref":"mounted","mode":"drain","fluid":"minecraft:water","amount":2000,"expected":2000}},
-      {"id":"empty-rejects-again","action":"capability.mountedTankFluid","args":{"ref":"mounted","mode":"fill","fluid":"minecraft:water","amount":1000,"expected":0}},
+      {"id":"drained-lock-rejects-lava","action":"capability.mountedTankFluid","args":{"ref":"mounted","mode":"fill","fluid":"minecraft:lava","amount":1000,"expected":0}},
+      {"id":"drained-lock-refills-water","action":"capability.mountedTankFluid","args":{"ref":"mounted","mode":"fill","fluid":"minecraft:water","amount":1000,"expected":1000}},
       {"id":"disassemble","action":"create.disassembleTank","args":{"ref":"mounted"}},
-      {"id":"secondary-retained","action":"assert.tank","args":{"height":1,"amount":0,"capacity":12000}},
-      {"id":"primary-retained","action":"assert.tank","args":{"offset":[0,0,2],"height":1,"amount":0,"capacity":12000}}
+      {"id":"secondary-retained","action":"assert.tank","args":{"height":1,"amount":1000,"capacity":12000}},
+      {"id":"primary-retained","action":"assert.tank","args":{"offset":[0,0,2],"height":1,"amount":1000,"capacity":12000}}
     ]},
     {"id":"mounted-menu-closes-out-of-range","tags":["tank","menu","invalidation"],"timeoutTicks":1200,"steps":[
       {"id":"input","action":"fixture.tank.item","args":{"height":3,"amount":12000}},
