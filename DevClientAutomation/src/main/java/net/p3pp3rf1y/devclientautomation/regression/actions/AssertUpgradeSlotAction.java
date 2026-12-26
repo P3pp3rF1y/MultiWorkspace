@@ -44,11 +44,15 @@ public final class AssertUpgradeSlotAction extends TypedRegressionAction<AssertU
 			private int ticks;
 			private int lastMatchingServerTick = -1;
 			private int stableServerTicks;
+			private int matchingClientTicks;
 
 			@Override
 			public RegressionActionProgress tick() {
 				ticks++;
-				ItemStack client = stack(context.minecraft().player.containerMenu);
+				ItemStack client = stack(context.minecraft().player.containerMenu, context.isPeerClient());
+				if (context.isPeerClient()) {
+					return checkPeer(client);
+				}
 				if (!matches(client)) {
 					lastMatchingServerTick = -1;
 					stableServerTicks = 0;
@@ -78,7 +82,7 @@ public final class AssertUpgradeSlotAction extends TypedRegressionAction<AssertU
 
 			private void requestServerStack() {
 				serverStack = context.onServer(player -> {
-					observedServerStack = stack(player.containerMenu).copy();
+					observedServerStack = stack(player.containerMenu, false).copy();
 					observedServerTick = player.tickCount;
 				});
 			}
@@ -95,13 +99,28 @@ public final class AssertUpgradeSlotAction extends TypedRegressionAction<AssertU
 						Map.of("server", server.toString(), "client", client.toString(), "elapsedTicks", ticks, "stableServerTicks", stableServerTicks));
 			}
 
-			private ItemStack stack(AbstractContainerMenu container) {
+			private RegressionActionProgress checkPeer(ItemStack client) {
+				matchingClientTicks = matches(client) ? matchingClientTicks + 1 : 0;
+				observe(Map.of("upgrade", arguments.upgrade(), "slot", arguments.slot(), "item", arguments.item(), "count", arguments.count()),
+						Map.of("client", client.toString(), "elapsedTicks", ticks));
+				if (matchingClientTicks > arguments.stableTicks()) {
+					return RegressionActionProgress.PASSED;
+				}
+				return ticks >= arguments.timeoutTicks()
+						? failAssertion("Peer upgrade slot did not synchronize expected " + arguments.count() + " " + arguments.item() + "; client=" + client)
+						: RegressionActionProgress.WAITING;
+			}
+
+			private ItemStack stack(AbstractContainerMenu container, boolean requireOpen) {
 				if (!(container instanceof StorageContainerMenuBase<?> menu)) {
 					throw RegressionActionFailure.infrastructure("Storage menu is not active for upgrade slot assertion");
 				}
 				UpgradeContainerBase<?, ?> upgrade = menu.getUpgradeContainers().get(arguments.upgrade());
 				if (upgrade == null || arguments.slot() >= upgrade.getSlots().size()) {
 					throw RegressionActionFailure.infrastructure("Menu has no upgrade " + arguments.upgrade() + " slot " + arguments.slot());
+				}
+				if (requireOpen && !upgrade.isOpen()) {
+					throw RegressionActionFailure.infrastructure("Peer upgrade tab is no longer open");
 				}
 				return upgrade.getSlots().get(arguments.slot()).getItem();
 			}
