@@ -141,6 +141,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 def recipeViewer = (findProperty("recipe_viewer") ?: "jei").toString()
 def minimalDevClientRuntime = (findProperty("dev_client_minimal_runtime") ?: "false").toString().toBoolean()
 def regressionClientGameDirectory = findProperty("dev_client_regression_game_directory")?.toString()
+def regressionPeer = (findProperty("dev_client_regression_peer") ?: "false").toString().toBoolean()
 def disposableRuntimeDirectory = findProperty("dev_client_disposable_runtime_directory")?.toString()
 def disposableRuntimeId = findProperty("dev_client_disposable_runtime_id")?.toString()
 def disposableWorldName = findProperty("dev_client_disposable_world_name")?.toString()
@@ -174,6 +175,10 @@ neoForge {
         regressionClient {
             client()
             systemProperty 'devclientautomation.backgroundInput', 'true'
+            if (regressionPeer) {
+                systemProperty 'devclientautomation.regressionPeer', 'true'
+                programArguments.addAll '--username', 'RegressionGuest'
+            }
             systemProperty 'mixin.debug.export', 'true'
             systemProperty 'mixin.debug.export.decompile', 'true'
             if (regressionClientGameDirectory) {

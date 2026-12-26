@@ -7,6 +7,7 @@
     "MouseHandlerAccess",
     "KeyMappingAccess",
     "ContainerScreenAccess",
+    "ServerConnectionListenerAccess",
     "BackgroundMouseHandlerMixin",
     "BackgroundGameRendererMixin",
     "BackgroundSoundVolumeMixin",

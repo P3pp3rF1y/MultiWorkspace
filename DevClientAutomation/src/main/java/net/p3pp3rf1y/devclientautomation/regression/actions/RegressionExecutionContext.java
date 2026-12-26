@@ -60,6 +60,10 @@ public final class RegressionExecutionContext {
 	private String checkpoint = "";
 	private boolean successful;
 	private int coordinatorTicks;
+	private int peerPort;
+	private boolean peerClient;
+	@Nullable
+	private Runnable peerRestoration;
 	@Nullable
 	private HeldBackpackJukeboxSoundObserver heldBackpackJukeboxSoundObserver;
 
@@ -85,6 +89,29 @@ public final class RegressionExecutionContext {
 		this.diagnostics = diagnostics;
 	}
 
+	public void setPeerPort(int peerPort) {
+		this.peerPort = peerPort;
+	}
+
+	int peerPort() {
+		return peerPort;
+	}
+
+	void markPeerClient() {
+		peerClient = true;
+	}
+
+	boolean isPeerClient() {
+		return peerClient;
+	}
+
+	void setPeerRestoration(Runnable restore) {
+		// If a case prepares the guest again, retain its pre-case position.
+		if (peerRestoration == null) {
+			peerRestoration = restore;
+		}
+	}
+
 	public String runId() {
 		return runId;
 	}
@@ -105,9 +132,16 @@ public final class RegressionExecutionContext {
 	}
 
 	public void cleanupJournal(ServerPlayer player) {
-		if (journal != null) {
-			journal.finish(player, support, successful);
-			journal = null;
+		try {
+			if (peerRestoration != null) {
+				peerRestoration.run();
+				peerRestoration = null;
+			}
+		} finally {
+			if (journal != null) {
+				journal.finish(player, support, successful);
+				journal = null;
+			}
 		}
 	}
 
