@@ -16,11 +16,20 @@ param(
     [string]$OptionsSeed = "",
     [ValidateSet("", "emi", "jei", "rei", "none")]
     [string]$RecipeViewer = "",
-    [string]$DisposableRuntimeDirectory = ""
+    [string]$DisposableRuntimeDirectory = "",
+    [switch]$Peer,
+    [switch]$ReusePairedHostArtifacts
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\client-lifecycle.ps1"
+
+if ($Peer -and ($LoadWorld -or -not $DisposableRuntimeDirectory)) {
+    throw 'A regression peer requires an unloaded, disposable client.'
+}
+if ($ReusePairedHostArtifacts -and -not $Peer) {
+    throw 'Only the second client in a controller-owned pair can reuse host artifacts.'
+}
 
 if (-not [string]::IsNullOrWhiteSpace($DisposableRuntimeDirectory)) {
     if (-not [System.IO.Path]::IsPathFullyQualified($DisposableRuntimeDirectory)) {
@@ -95,7 +104,12 @@ foreach ($discoveryPath in $discoveryPaths) {
 
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 
-$gradleCommand = "gradlew.bat :DevClientAutomation:jar :workspace:runRegressionClient --no-daemon"
+$gradleCommand = if ($ReusePairedHostArtifacts) {
+    # Forge loads project JARs directly from build/libs; do not rewrite them while the host is using them.
+    "gradlew.bat :workspace:runRegressionClient --no-daemon -x jar -x :DevClientAutomation:compileJava"
+} else {
+    "gradlew.bat :DevClientAutomation:jar :workspace:runRegressionClient --no-daemon"
+}
 if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) {
     $gradleCommand = "$gradleCommand -Pdev_client_regression_game_directory=`"$gamePath`""
 }
@@ -107,6 +121,7 @@ if (-not [string]::IsNullOrWhiteSpace($RecipeViewer)) {
 if ($runtimeId) {
     $gradleCommand = "$gradleCommand -Pdev_client_disposable_runtime_directory=`"$gamePath`" -Pdev_client_disposable_runtime_id=$runtimeId -Pdev_client_disposable_world_name=`"$runtimeWorldName`""
 }
+if ($Peer) { $gradleCommand = "$gradleCommand -Pdev_client_regression_peer=true" }
 
 $cmdMode = if ($CloseOnExit) { '/c' } else { '/k' }
 $launcherWindowStyle = if ($ShowLauncherWindow) { 'Normal' } else { 'Minimized' }
@@ -185,7 +200,8 @@ if (-not $capabilities.backgroundInput) {
 }
 
 $onboardingContinued = $false
-if ($LoadWorld -and -not $state.playerLoaded) {
+$shouldLoadWorld = $LoadWorld -and -not $state.playerLoaded
+if ($shouldLoadWorld -or $Peer) {
     do {
         Start-Sleep -Seconds 1
         $state = Invoke-BridgeJson -Method Get -Path "/state"
@@ -217,9 +233,11 @@ if ($LoadWorld -and -not $state.playerLoaded) {
     } while ((Get-Date) -lt $deadline)
 
     if ($state.screenSimpleName -ne "TitleScreen") {
-        throw "Timed out waiting for title screen before loading world (screenSimpleName=$($state.screenSimpleName), onboardingContinued=$onboardingContinued)."
+        throw "Timed out waiting for startup title screen (screenSimpleName=$($state.screenSimpleName), onboardingContinued=$onboardingContinued)."
     }
+}
 
+if ($shouldLoadWorld) {
     $worldLoad = Invoke-BridgeJson -Method Post -Path "/world/load" -Body @{ worldName = $runtimeWorldName; autoConfirmExperimental = $true; timeoutMs = $TimeoutSeconds * 1000 }
     if (-not $worldLoad.ok) { throw 'Dev-client world load request was rejected.' }
 }
@@ -230,6 +248,10 @@ $reloading = $null
 do {
     Start-Sleep -Seconds 1
     $state = Invoke-BridgeJson -Method Get -Path "/state"
+    # Forge installs the title screen after initial resource loading; the guest Java action still waits for the overlay to clear.
+    if ($Peer -and -not $LoadWorld -and $state.screenClass -cne "net.minecraft.client.gui.screens.TitleScreen") {
+        continue
+    }
     if ($SkipRecipeViewerReady) {
         if (-not $LoadWorld -or ($state.playerLoaded -and $state.screenSimpleName -ne "ReceivingLevelScreen")) {
             $ready = $true

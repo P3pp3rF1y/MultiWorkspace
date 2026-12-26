@@ -9,6 +9,7 @@ param(
     [string]$Test,
     [string[]]$Tests = @(),
     [string]$BaseUrl,
+    [string]$PeerBaseUrl,
     [string]$GameDirectory = "",
     [string]$OptionsSeed = "",
     [string]$ConformanceFailureAction,
@@ -16,6 +17,7 @@ param(
     [string]$PreparationToken,
     [switch]$CleanupFailure,
     [switch]$KeepClientOpen,
+    [switch]$WithPeer,
     [int]$TimeoutSeconds = 180,
     [string]$ArtifactDirectory = (Join-Path $WorkspaceRoot "build\reports\dev-client-regression"),
     [string]$CandidateIdentity,
@@ -25,6 +27,8 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\client-lifecycle.ps1"
 $ownedClient = $null
+$ownedPeer = $null
+$peerPort = 0
 $invocationError = $null
 $runner = [pscustomobject]@{
     script = "scripts/dev-client/regression.ps1"
@@ -198,11 +202,12 @@ function Invoke-RegressionRequest {
     )
 
     $uri = "$BaseUrl$Path"
+    $connectionOptions = if ($PeerBaseUrl) { @{ NoProxy = $true; MaximumRedirection = 0 } } else { @{} }
     try {
         if ($null -eq $Body) {
-            return Invoke-RestMethod -Method $Method -Uri $uri -TimeoutSec 15
+            return Invoke-RestMethod -Method $Method -Uri $uri -TimeoutSec 15 @connectionOptions
         }
-        return Invoke-RestMethod -Method $Method -Uri $uri -ContentType "application/json" -Body ($Body | ConvertTo-Json -Depth 64 -Compress) -TimeoutSec 15
+        return Invoke-RestMethod -Method $Method -Uri $uri -ContentType "application/json" -Body ($Body | ConvertTo-Json -Depth 64 -Compress) -TimeoutSec 15 @connectionOptions
     } catch {
         throw (ConvertTo-SanitizedText "Regression $Method request failed: $($_.Exception.Message)")
     }
@@ -280,10 +285,13 @@ function New-RegressionReportContext {
     param([string]$SuiteId, [string]$TestId, [object]$Telemetry)
 
     $rerun = "pwsh -NoProfile -File '$($PSScriptRoot.Replace("'", "''"))/regression.ps1' -Command run -WorkspaceRoot '$($WorkspaceRoot.Replace("'", "''"))' -Suite '$SuiteId' -Test '$TestId'"
-    if ($scriptInvocation.BoundParameters.ContainsKey('BaseUrl') -and -not [string]::IsNullOrWhiteSpace($BaseUrl)) {
+    if ($WithPeer -and $Telemetry.launchIdentity.peer.baseUrl -and ($PeerBaseUrl -or $KeepClientOpen)) {
+        $rerun += " -BaseUrl '$($Telemetry.launchIdentity.baseUrl)' -PeerBaseUrl '$($Telemetry.launchIdentity.peer.baseUrl)'"
+    } elseif ($scriptInvocation.BoundParameters.ContainsKey('BaseUrl') -and -not [string]::IsNullOrWhiteSpace($BaseUrl)) {
         $rerun += " -BaseUrl '$($BaseUrl.Replace("'", "''"))'"
     }
     if ($KeepClientOpen) { $rerun += ' -KeepClientOpen' }
+    if ($WithPeer) { $rerun += ' -WithPeer' }
     if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) { $rerun += " -GameDirectory '$($GameDirectory.Replace("'", "''"))'" }
     if (-not [string]::IsNullOrWhiteSpace($OptionsSeed)) { $rerun += " -OptionsSeed '$($OptionsSeed.Replace("'", "''"))'" }
     foreach ($option in @("ConformanceFailureAction", "ActionFailureAfter", "PreparationToken")) {
@@ -422,6 +430,7 @@ function Invoke-RegressionTest {
 
     $request = @{ suiteId = $SuiteId; testId = $TestId; actionFailureAfter = $ActionFailureAfter; cleanupFailure = [bool]$CleanupFailure;
         preparationToken = $PreparationToken; reportContext = (New-RegressionReportContext $SuiteId $TestId $Telemetry) }
+    if ($peerPort) { $request.peerPort = $peerPort }
     if ($scriptInvocation.BoundParameters.ContainsKey("ConformanceFailureAction")) {
         $request.conformanceFailureAction = $ConformanceFailureAction
     }
@@ -483,30 +492,80 @@ if ($Command -eq "run" -and [string]::IsNullOrWhiteSpace($Suite)) {
     }
 }
 
+function Start-RegressionClient {
+    param([hashtable]$Options)
+
+    $ProgressPreference = "SilentlyContinue"
+    $capturedLaunch = @(& "$PSScriptRoot/start-and-ready.ps1" -WorkspaceRoot $WorkspaceRoot -MinimalRuntime -SkipRecipeViewerReady `
+            -CloseOnExit -KeepClientOpen:($KeepClientOpen -and -not $WithPeer) -TimeoutSeconds $TimeoutSeconds @Options *>&1)
+    $launchDiagnostics = @($capturedLaunch | Where-Object { Test-PowerShellStreamRecord $_ } | ForEach-Object { ConvertTo-SanitizedStreamDiagnostic $_ })
+    $launchRecords = @($capturedLaunch | Where-Object { -not (Test-PowerShellStreamRecord $_) })
+    foreach ($diagnostic in $launchDiagnostics) {
+        Write-SanitizedDiagnostic -Diagnostic $diagnostic -Prefix "start-and-ready.ps1"
+    }
+    $launchErrors = @($launchDiagnostics | Where-Object { $_.stream -eq "error" })
+    if ($launchErrors.Count -gt 0) {
+        throw (ConvertTo-SanitizedText "start-and-ready.ps1 reported an error: $($launchErrors[0].message)")
+    }
+    if ($launchRecords.Count -ne 1) {
+        throw "start-and-ready.ps1 returned $($launchRecords.Count) product records; expected exactly one."
+    }
+    return $launchRecords[0]
+}
+
+function Get-LoopbackBridgeUri {
+    param([string]$Url, [string]$Option)
+
+    if ($Url -notmatch '\Ahttp://127\.0\.0\.1:([1-9][0-9]{0,4})/?\z' -or [int]$Matches[1] -gt 65535) {
+        throw "$Option must be an HTTP bridge URL in the form http://127.0.0.1:<port>."
+    }
+    return [uri]$Url
+}
+
+if (($WithPeer -and $Command -ne 'run') -or ($PeerBaseUrl -and -not $WithPeer)) {
+    throw 'WithPeer and PeerBaseUrl are only supported for multiplayer runs.'
+}
+if ($WithPeer -and ([bool]$BaseUrl -ne [bool]$PeerBaseUrl)) {
+    throw 'Provide both BaseUrl and PeerBaseUrl to reuse running clients, or omit both to launch a pair.'
+}
+if ($WithPeer -and ($GameDirectory -or $OptionsSeed)) {
+    throw 'Multiplayer runs use disposable clients; omit GameDirectory and OptionsSeed.'
+}
+if ($PeerBaseUrl) {
+    $hostBridge = Get-LoopbackBridgeUri $BaseUrl 'BaseUrl'
+    $peerBridge = Get-LoopbackBridgeUri $PeerBaseUrl 'PeerBaseUrl'
+    if ($hostBridge.Port -eq $peerBridge.Port) {
+        throw 'The host and guest must have different bridge URLs.'
+    }
+    $BaseUrl = $hostBridge.GetLeftPart([System.UriPartial]::Authority)
+    $PeerBaseUrl = $peerBridge.GetLeftPart([System.UriPartial]::Authority)
+    $peerPort = $peerBridge.Port
+}
+
 try {
 if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
     try {
-        $previousProgressPreference = $ProgressPreference
-        $ProgressPreference = "SilentlyContinue"
-        $launchArguments = @{ WorkspaceRoot = $WorkspaceRoot; MinimalRuntime = $true; SkipRecipeViewerReady = $true;
-            CloseOnExit = $true; KeepClientOpen = [bool]$KeepClientOpen; TimeoutSeconds = $TimeoutSeconds }
-        if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) { $launchArguments.GameDirectory = $GameDirectory }
-        if (-not [string]::IsNullOrWhiteSpace($OptionsSeed)) { $launchArguments.OptionsSeed = $OptionsSeed }
-        $capturedLaunch = @(& (Join-Path $PSScriptRoot "start-and-ready.ps1") @launchArguments *>&1)
-        $launchDiagnostics = @($capturedLaunch | Where-Object { Test-PowerShellStreamRecord $_ } | ForEach-Object { ConvertTo-SanitizedStreamDiagnostic $_ })
-        $launchRecords = @($capturedLaunch | Where-Object { -not (Test-PowerShellStreamRecord $_) })
-        foreach ($diagnostic in $launchDiagnostics) {
-            Write-SanitizedDiagnostic -Diagnostic $diagnostic -Prefix "start-and-ready.ps1"
+        $hostOptions = @{}
+        if ($WithPeer) {
+            $runtimeRoot = [System.IO.Path]::GetFullPath((Join-Path $ArtifactDirectory "$($runIdentity.controllerRunId)-clients"))
+            $null = New-Item -ItemType Directory -Force -Path $runtimeRoot
+            $hostOptions.DisposableRuntimeDirectory = Join-Path $runtimeRoot 'host'
+        } else {
+            if (-not [string]::IsNullOrWhiteSpace($GameDirectory)) { $hostOptions.GameDirectory = $GameDirectory }
+            if (-not [string]::IsNullOrWhiteSpace($OptionsSeed)) { $hostOptions.OptionsSeed = $OptionsSeed }
         }
-        $launchErrors = @($launchDiagnostics | Where-Object { $_.stream -eq "error" })
-        if ($launchErrors.Count -gt 0) {
-            throw (ConvertTo-SanitizedText "start-and-ready.ps1 reported an error: $($launchErrors[0].message)")
-        }
-        if ($launchRecords.Count -ne 1) {
-            throw (ConvertTo-SanitizedText "start-and-ready.ps1 returned $($launchRecords.Count) product records; expected exactly one.")
-        }
-        $launch = $launchRecords[0]
+        $launch = Start-RegressionClient $hostOptions
         $ownedClient = $launch.ownership
+        if ($WithPeer) {
+            $peer = Start-RegressionClient @{
+                Peer = $true
+                ReusePairedHostArtifacts = $true
+                LoadWorld = $false
+                DisposableRuntimeDirectory = (Join-Path $runtimeRoot 'peer')
+            }
+            $ownedPeer = $peer.ownership
+            $peerPort = $peer.port
+        }
     } catch {
         $startupMessage = ConvertTo-SanitizedText "Dev-client startup failed: $($_.Exception.Message)"
         if ($_.Exception.Data.Contains('ClientLifecycle')) {
@@ -520,11 +579,12 @@ if ([string]::IsNullOrWhiteSpace($BaseUrl)) {
         }
         Write-ExceptionalRegressionReport -SuiteId $Suite -TestId $(if (-not [string]::IsNullOrWhiteSpace($Test)) { $Test } else { "startup" }) -Selected $(if (-not [string]::IsNullOrWhiteSpace($Test)) { 1 } else { 0 }) -Selection $selection -ErrorRecord $_
         throw $startupMessage
-    } finally {
-        $ProgressPreference = $previousProgressPreference
     }
     $BaseUrl = $launch.baseUrl
     $launchIdentity = [pscustomobject]@{ source = "start-and-ready.ps1"; baseUrl = (ConvertTo-SanitizedText $launch.baseUrl); processId = $launch.processId }
+    if ($ownedPeer) {
+        $launchIdentity | Add-Member -NotePropertyName peer -NotePropertyValue ([pscustomobject]@{ baseUrl = $peer.baseUrl; processId = $peer.processId; port = $peerPort })
+    }
 } else {
     $launchIdentity = [pscustomobject]@{ source = "controller-supplied-baseUrl"; baseUrl = (ConvertTo-SanitizedText $BaseUrl); processId = $null }
 }
@@ -532,6 +592,19 @@ try {
     $capabilities = Invoke-RegressionRequest -Method Get -Path "/capabilities"
     if ($Command -eq "run" -and -not $capabilities.backgroundInput) {
         throw "Regression execution requires a background-input client. Launch :workspace:runRegressionClient or let this runner start the client."
+    }
+    if ($PeerBaseUrl) {
+        try {
+            $peerIdentity = Invoke-RestMethod -Uri "$PeerBaseUrl/regression/peer" -TimeoutSec 5 -NoProxy -MaximumRedirection 0
+            if ([long]$peerIdentity.processId -le 0) {
+                throw 'Missing peer process identity.'
+            }
+        } catch {
+            throw 'PeerBaseUrl must point at a running background regression guest with reuse support.'
+        }
+        $launchIdentity | Add-Member -NotePropertyName peer -NotePropertyValue ([pscustomobject]@{
+            baseUrl = $PeerBaseUrl; processId = $peerIdentity.processId; port = $peerPort
+        })
     }
     $launchIdentity | Add-Member -NotePropertyName loader -NotePropertyValue $capabilities.loader
     $launchIdentity | Add-Member -NotePropertyName minecraftVersion -NotePropertyValue $capabilities.minecraftVersion
@@ -769,6 +842,7 @@ Copy-SanitizedTelemetry ([pscustomobject]@{
     caseRunDurationMillis = $runMillis
     json = $jsonPath
     junit = $junitPath
+    launchIdentity = $launchIdentity
     cases = $report.cases
     actionSummary = $actionSummary
 })
@@ -780,9 +854,22 @@ if (-not $report.ok) {
     $invocationError = $_
     throw
 } finally {
+    $keepClients = $KeepClientOpen -and (-not $WithPeer -or $null -eq $invocationError)
+    $peerTeardownError = $null
+    if ($null -ne $ownedPeer) {
+        try {
+            $peerLifecycle = Stop-OwnedClient -Ownership $ownedPeer -KeepClientOpen:$keepClients -WaitForRegression:$false
+            $peerLifecyclePath = Join-Path $ArtifactDirectory "$($runIdentity.controllerRunId)-peer-lifecycle.json"
+            Copy-SanitizedTelemetry $peerLifecycle | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $peerLifecyclePath -Encoding utf8
+            if (-not $peerLifecycle.ok) { throw "Owned peer teardown failed: $($peerLifecycle.errors -join '; ')" }
+        } catch {
+            $peerTeardownError = $_
+            Write-Warning (ConvertTo-SanitizedText $_.Exception.Message)
+        }
+    }
     if ($null -ne $ownedClient) {
         try {
-            $lifecycle = Stop-OwnedClient -Ownership $ownedClient -KeepClientOpen:$KeepClientOpen
+            $lifecycle = Stop-OwnedClient -Ownership $ownedClient -KeepClientOpen:$keepClients
             New-Item -ItemType Directory -Force -Path $ArtifactDirectory | Out-Null
             $lifecyclePath = Join-Path $ArtifactDirectory "$($runIdentity.controllerRunId)-client-lifecycle.json"
             Copy-SanitizedTelemetry $lifecycle | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $lifecyclePath -Encoding utf8
@@ -799,5 +886,8 @@ if (-not $report.ok) {
             if ($null -eq $invocationError) { throw }
             Write-Warning (ConvertTo-SanitizedText "Client teardown also failed: $($_.Exception.Message); original invocation failure retained.")
         }
+    }
+    if ($null -ne $peerTeardownError -and $null -eq $invocationError) {
+        throw $peerTeardownError
     }
 }

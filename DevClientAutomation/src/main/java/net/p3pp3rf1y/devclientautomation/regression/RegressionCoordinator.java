@@ -121,8 +121,17 @@ public final class RegressionCoordinator {
 
 	public synchronized RunStatus start(String suiteId, String testId, String conformanceFailureAction, String actionFailureAfter, boolean cleanupFailure,
 			String preparationToken, ReportContext context) {
+		return start(suiteId, testId, conformanceFailureAction, actionFailureAfter, cleanupFailure, preparationToken, context, 0);
+	}
+
+	public synchronized RunStatus start(String suiteId, String testId, String conformanceFailureAction, String actionFailureAfter, boolean cleanupFailure,
+			String preparationToken, ReportContext context, int peerPort) {
+		if (peerPort < 0 || peerPort > 65535) {
+			throw new IllegalArgumentException("Invalid peer port");
+		}
 		start(suiteId, testId, conformanceFailureAction, actionFailureAfter, cleanupFailure, preparationToken);
 		run.reportContext = context;
+		run.peerPort = peerPort;
 		return run.status();
 	}
 
@@ -246,6 +255,7 @@ public final class RegressionCoordinator {
 
 	private static final class RunState {
 		private ReportContext reportContext = ReportContext.unknown();
+		private int peerPort;
 		private final String runId;
 		private final String suiteId;
 		private final RegressionTest test;
@@ -453,6 +463,7 @@ public final class RegressionCoordinator {
 			}
 			clearBackgroundAttack("entry");
 			executionContext = new RegressionExecutionContext(runId + "/" + nextTest.id(), diagnostics);
+			executionContext.setPeerPort(peerPort);
 			executionContext.configurePlayerState(nextTest.playerState(), nextTest.checkpoint());
 			executionContext.putDiagnostic("expectedPreparationToken", preparationToken);
 			activeTest = nextTest;

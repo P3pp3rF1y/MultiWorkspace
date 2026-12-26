@@ -16,6 +16,8 @@ import net.p3pp3rf1y.sophisticatedstorage.common.gui.TankContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.client.gui.MovingStorageScreen;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.common.gui.MovingStorageContainerMenu;
 
+import javax.annotation.Nullable;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -60,10 +62,37 @@ public final class RegressionExecutionContext {
 	private boolean successful;
 	private HeldBackpackJukeboxSoundObserver heldBackpackJukeboxSoundObserver;
 	private int coordinatorTicks;
+	private int peerPort;
+	private boolean peerClient;
+	@Nullable
+	private Runnable peerRestoration;
 
 	public RegressionExecutionContext(String runId, Map<String, Object> diagnostics) {
 		this.runId = runId;
 		this.diagnostics = diagnostics;
+	}
+
+	public void setPeerPort(int peerPort) {
+		this.peerPort = peerPort;
+	}
+
+	int peerPort() {
+		return peerPort;
+	}
+
+	void markPeerClient() {
+		peerClient = true;
+	}
+
+	boolean isPeerClient() {
+		return peerClient;
+	}
+
+	void setPeerRestoration(Runnable restore) {
+		// If a case prepares the guest again, retain its pre-case position.
+		if (peerRestoration == null) {
+			peerRestoration = restore;
+		}
 	}
 
 	public String runId() {
@@ -89,9 +118,16 @@ public final class RegressionExecutionContext {
 		return journal;
 	}
 	public void cleanupJournal(ServerPlayer player) {
-		if (journal != null) {
-			journal.finish(player, support, successful);
-			journal = null;
+		try {
+			if (peerRestoration != null) {
+				peerRestoration.run();
+				peerRestoration = null;
+			}
+		} finally {
+			if (journal != null) {
+				journal.finish(player, support, successful);
+				journal = null;
+			}
 		}
 	}
 	public Minecraft minecraft() {

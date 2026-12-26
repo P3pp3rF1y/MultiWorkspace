@@ -11,11 +11,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
+import net.p3pp3rf1y.devclientautomation.bridge.HttpJson;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.input.VirtualInput;
 import net.p3pp3rf1y.devclientautomation.input.VirtualInputState;
 import net.p3pp3rf1y.devclientautomation.mixin.KeyMappingAccess;
 import net.p3pp3rf1y.devclientautomation.mixin.MouseHandlerAccess;
+import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionPeer;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -38,6 +40,7 @@ public final class RegressionEndpoints {
 		server.createContext("/regression/status", exchange -> status(exchange, logger));
 		server.createContext("/regression/cancel", exchange -> cancel(exchange, logger));
 		server.createContext("/regression/probe-background-attack", exchange -> probeBackgroundAttack(exchange, logger));
+		RegressionPeer.register(server, logger);
 	}
 
 	private static void catalog(HttpExchange exchange, Logger logger) throws IOException {
@@ -81,9 +84,9 @@ public final class RegressionEndpoints {
 			if (suiteId.isBlank() || testId.isBlank()) {
 				throw new IllegalArgumentException("suiteId and testId are required");
 			}
-			return GSON.toJson(
-					RegressionCoordinator.get().start(suiteId, testId, string(request, "conformanceFailureAction"), string(request, "actionFailureAfter"),
-							bool(request, "cleanupFailure"), string(request, "preparationToken"), reportContext(request, exchange)));
+			return GSON.toJson(RegressionCoordinator.get().start(suiteId, testId, string(request, "conformanceFailureAction"),
+					string(request, "actionFailureAfter"), bool(request, "cleanupFailure"), string(request, "preparationToken"),
+					reportContext(request, exchange), HttpJson.integer(request, "peerPort", 0)));
 		});
 	}
 
@@ -113,6 +116,10 @@ public final class RegressionEndpoints {
 		appendRerunOption(command, request, "suiteId", "Suite");
 		appendRerunOption(command, request, "testId", "Test");
 		command.append(" -BaseUrl 'http://127.0.0.1:").append(port).append("'");
+		int peerPort = HttpJson.integer(request, "peerPort", 0);
+		if (peerPort > 0) {
+			command.append(" -WithPeer -PeerBaseUrl 'http://127.0.0.1:").append(peerPort).append("'");
+		}
 		appendRerunOption(command, request, "conformanceFailureAction", "ConformanceFailureAction");
 		appendRerunOption(command, request, "actionFailureAfter", "ActionFailureAfter");
 		appendRerunOption(command, request, "preparationToken", "PreparationToken");

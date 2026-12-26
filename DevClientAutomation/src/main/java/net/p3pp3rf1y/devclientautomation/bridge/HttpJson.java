@@ -45,6 +45,18 @@ public final class HttpJson {
 		return value.getAsString();
 	}
 
+	public static int integer(JsonObject request, String name, int defaultValue) {
+		return request.has(name) ? request.get(name).getAsInt() : defaultValue;
+	}
+
+	public static long longValue(JsonObject request, String name, long defaultValue) {
+		return request.has(name) ? request.get(name).getAsLong() : defaultValue;
+	}
+
+	public static String toJson(Object value) {
+		return GSON.toJson(value);
+	}
+
 	public static void requireMethod(HttpExchange exchange, String method) throws IOException {
 		if (!method.equals(exchange.getRequestMethod())) {
 			exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");

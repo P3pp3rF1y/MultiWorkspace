@@ -42,11 +42,11 @@ class SelectedResourceBindingTest {
 		Arrays.stream(SELECTED).forEach(id -> assertTrue(entries.contains(id + ".json"), id));
 		assertEquals(Set.of("backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "inventory-interactions-layout.json",
 				"item-entity-action-conformance.json", "controller-deposit.json", "tier-upgrade-recipes.json", "vanilla-double-chest-upgrade.json",
-				"linked-storage-sorting.json", "linked-pump-fluid-transfer.json", "backpack-crafting.json", "backpack-cooking.json", "backpack-sleeping.json",
-				"backpack-crafting-tweaks.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "storage-compression.json",
-				"jei-recipe-transfer.json", "inventory-interactions-keybind.json", "storage-tanks.json", "storage-tanks-create.json",
-				"storage-tanks-sable.json", "storage-tanks-inmotion.json"), unselectedEntries);
-		assertEquals(42, entries.size());
+				"linked-storage-sorting.json", "linked-pump-fluid-transfer.json", "backpack-crafting.json", "backpack-crafting-multiplayer.json",
+				"backpack-cooking.json", "backpack-sleeping.json", "backpack-crafting-tweaks.json", "storage-break-drop-limit.json",
+				"storage-packed-chest-waterlogging.json", "storage-compression.json", "jei-recipe-transfer.json", "inventory-interactions-keybind.json",
+				"storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json"), unselectedEntries);
+		assertEquals(43, entries.size());
 		assertEquals(15, backpackCases);
 		assertEquals(2, storageCases);
 	}

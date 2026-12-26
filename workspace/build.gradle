@@ -223,6 +223,10 @@ minecraft {
         regressionClient {
             parent minecraft.runs.client
             property 'devclientautomation.backgroundInput', 'true'
+            if ((findProperty('dev_client_regression_peer') ?: 'false').toString().toBoolean()) {
+                property 'devclientautomation.regressionPeer', 'true'
+                args '--username', 'RegressionGuest'
+            }
             if (findProperty('dev_client_regression_game_directory')) {
                 workingDirectory file(findProperty('dev_client_regression_game_directory').toString())
             }

@@ -192,6 +192,8 @@ class SharedJvmContractTest {
 			moving.setSlot|1|minecraft:client,sophisticatedstorageinmotion
 			moving.setUpgrade|1|minecraft:client,sophisticatedstorageinmotion
 			observe.heldBackpackJukeboxSound|1|minecraft:client,sophisticatedbackpacks
+			peer.action|1|minecraft:client
+			peer.connect|1|minecraft:client
 			player.breakTargetBlock|2|minecraft:client
 			player.clearMainHand|1|minecraft:client
 			player.createMainHandItem|1|minecraft:client
@@ -418,6 +420,8 @@ class SharedJvmContractTest {
 			menu.clickStorageSlot
 			menu.clickUpgradeSlot
 			menu.openUpgradeTab
+			peer.connect
+			peer.action
 			menu.setUpgradeTab
 			assert.craftingTweakButtons
 			menu.clickCraftingTweakButton
@@ -443,6 +447,7 @@ class SharedJvmContractTest {
 			backpack-jukebox-death:held-backpack-jukebox-keep-inventory-death-stops-and-replays,advanced-held-backpack-jukebox-death-replays-immediately,advanced-jukebox-death-replays-after-expiry
 			reliquary-resurrection:generic-kill-without-rescue-item-completes-death,generic-kill-preserves-angelheart-vial,generic-kill-preserves-phoenix-down,generic-kill-preserves-both-rescue-items,ordinary-fire-rescues-with-angelheart-vial,ordinary-wither-rescues-with-phoenix-down,ordinary-generic-rescues-with-angelheart-vial,ordinary-generic-prefers-angelheart-vial-before-phoenix-down,lethal-damage-rejects-creative-immunity,player-health-observes-server-and-client-state,player-health-reports-server-below-minimum
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-crafting-multiplayer:placed-backpack-crafting-preview-refreshes-for-guest
 			backpack-crafting-tweaks:crafting-menu-survives-reinitialize-reopen-and-disconnect,crafting-buttons-survive-toggle-reinitialize-and-reopen,crafting-tweaks-actions-live-contracts
 			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot,empty-inventory-interaction-takes-priority-over-sleeping-bag
@@ -487,11 +492,11 @@ class SharedJvmContractTest {
 	void allReturnsCanonicalActionMetadataInRegistrationOrder() {
 		Map<String, RegressionActionMetadata> actions = new RegressionActionRegistry().all();
 
-		assertEquals(204, actions.size());
+		assertEquals(206, actions.size());
 		String actual = actions.values().stream().sorted(Comparator.comparing(RegressionActionMetadata::id))
 				.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
 				.reduce((first, second) -> first + "\n" + second).orElseThrow();
-		assertEquals(204, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(206, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(), actual);
 		assertEquals(REVISION_TWO, actions.values().stream().filter(metadata -> metadata.revision().equals("2")).map(RegressionActionMetadata::id)
 				.collect(java.util.stream.Collectors.toSet()));
@@ -563,14 +568,33 @@ class SharedJvmContractTest {
 	}
 
 	@Test
+	void peerActionsBindOnlySupportedGuestOperations() {
+		var registry = new RegressionActionRegistry();
+		var peer = registry.require("peer.action");
+
+		assertEquals(Set.of("minecraft:client", "sophisticatedcore"), peer.bind(json("""
+				{"action":"assert.upgradeSlot","args":{"slot":9,"item":"minecraft:oak_planks","count":4}}
+				"""), "guest preview").dependencies());
+		assertThrows(IllegalArgumentException.class, () -> peer.bind(json("""
+				{"action":"await.menu","args":{"kind":"backpackItem"}}
+				"""), "guest menu"));
+		assertThrows(IllegalArgumentException.class, () -> peer.bind(json("""
+				{"action":"menu.clickUpgradeSlot","args":{"slot":9}}
+				"""), "guest click"));
+		assertThrows(IllegalArgumentException.class, () -> registry.require("peer.connect").bind(json("""
+				{"port":25565}
+				"""), "guest connection"));
+	}
+
+	@Test
 	void catalogJsonExposesIndexedSuitesAndActionMetadata() {
 		Map<String, RegressionSuite> suites = RegressionCoordinator.loadSuites();
 		JsonObject catalog = json(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites));
 
-		assertEquals(42, suites.size());
-		assertEquals(364, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(43, suites.size());
+		assertEquals(365, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(element -> element.getAsString()).toList());
-		assertEquals(204, catalog.getAsJsonObject("actions").size());
+		assertEquals(206, catalog.getAsJsonObject("actions").size());
 		assertEquals(CANONICAL_SUITE_TESTS.strip().lines().toList(), suites.values().stream()
 				.map(suite -> suite.suiteId() + ":" + String.join(",", suite.tests().stream().map(RegressionTest::id).toList())).toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\R")), catalog.getAsJsonObject("actions").keySet().stream().toList());

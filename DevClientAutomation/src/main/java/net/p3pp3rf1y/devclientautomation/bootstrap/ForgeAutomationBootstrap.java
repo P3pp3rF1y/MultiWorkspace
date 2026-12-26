@@ -9,6 +9,7 @@ import net.p3pp3rf1y.devclientautomation.DevClientAutomationClient;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.mixin.SoundEngineAccess;
 import net.p3pp3rf1y.devclientautomation.mixin.SoundManagerAccess;
+import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionPeer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,7 +27,11 @@ public final class ForgeAutomationBootstrap {
 	}
 
 	private static void clientTick(TickEvent.ClientTickEvent event) {
-		if (event.phase != TickEvent.Phase.END || startupAudioApplied) {
+		if (event.phase != TickEvent.Phase.END) {
+			return;
+		}
+		RegressionPeer.tickClient();
+		if (startupAudioApplied) {
 			return;
 		}
 		if (BackgroundInputPolicy.enabled()) {
