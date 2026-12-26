@@ -114,6 +114,8 @@ import net.p3pp3rf1y.devclientautomation.regression.actions.ObserveHeldBackpackJ
 import net.p3pp3rf1y.devclientautomation.regression.actions.OpenInventoryInteractionMenuAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.OpenPlayerInventoryAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.OpenUpgradeTabAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.PeerConnectAction;
+import net.p3pp3rf1y.devclientautomation.regression.actions.PeerRunAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PickupPlacedBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceHeldBackpackAction;
 import net.p3pp3rf1y.devclientautomation.regression.actions.PlaceHeldBlockAction;
@@ -455,6 +457,8 @@ public final class RegressionActionRegistry {
 		register(new ClickStorageMenuSlotAction());
 		register(new ClickUpgradeSlotAction());
 		register(new OpenUpgradeTabAction());
+		register(new PeerConnectAction());
+		register(new PeerRunAction());
 		register(new SetUpgradeTabAction());
 		register(new AssertCraftingTweakButtonsAction());
 		register(new ClickCraftingTweakButtonAction());

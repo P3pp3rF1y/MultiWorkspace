@@ -71,6 +71,9 @@ public final class AwaitMenuAction extends TypedRegressionAction<AwaitMenuAction
 			}
 			if (context.isExpectedMenu(arguments.kind(), arguments.ref())) {
 				context.putDiagnostic("clientMenu", minecraft.player.containerMenu.getClass().getName());
+				if (context.isPeerClient()) {
+					return RegressionActionProgress.PASSED;
+				}
 				if (serverMenu == null) {
 					serverMenu = context.onServer(player -> {
 						context.putDiagnostic("serverMenu", player.containerMenu.getClass().getName());

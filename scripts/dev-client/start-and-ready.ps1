@@ -14,11 +14,16 @@ param(
     [switch]$PreflightOnly,
     [ValidateSet("", "emi", "jei", "rei", "none")]
     [string]$RecipeViewer = "",
-    [string]$DisposableRuntimeDirectory
+    [string]$DisposableRuntimeDirectory,
+    [switch]$Peer
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\client-lifecycle.ps1"
+
+if ($Peer -and ($LoadWorld -or -not $DisposableRuntimeDirectory)) {
+    throw 'A regression peer requires an unloaded, disposable client.'
+}
 
 function Assert-ClientLaunchAvailable {
     param([Parameter(Mandatory = $true)] [string]$DiscoveryPath)
@@ -81,6 +86,7 @@ if (-not [string]::IsNullOrWhiteSpace($RecipeViewer)) {
 if ($runtime.id) {
     $gradleCommand = "$gradleCommand -Pdev_client_regression_game_directory=`"$($runtime.directory)`" -Pdev_client_disposable_runtime_directory=`"$($runtime.directory)`" -Pdev_client_disposable_runtime_id=$($runtime.id) -Pdev_client_disposable_world_name=`"$($runtime.worldName)`""
 }
+if ($Peer) { $gradleCommand = "$gradleCommand -Pdev_client_regression_peer=true" }
 
 $cmdMode = if ($CloseOnExit) { '/c' } else { '/k' }
 $launcherWindowStyle = if ($ShowLauncherWindow) { 'Normal' } else { 'Minimized' }

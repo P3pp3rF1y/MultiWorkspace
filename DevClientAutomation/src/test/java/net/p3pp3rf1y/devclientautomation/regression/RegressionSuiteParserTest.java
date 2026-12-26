@@ -102,9 +102,9 @@ class RegressionSuiteParserTest {
 			JsonArray index = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
 			List<String> indexedPaths = index.asList().stream().map(entry -> entry.getAsString()).toList();
 
-			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-crafting-tweaks.json", "backpack-cooking.json",
-					"backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
-					"reliquary-resurrection.json", "inventory-interactions-keybind.json", "inventory-interactions-layout.json",
+			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-crafting-multiplayer.json", "backpack-crafting-tweaks.json",
+					"backpack-cooking.json", "backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json",
+					"backpack-jukebox-death.json", "reliquary-resurrection.json", "inventory-interactions-keybind.json", "inventory-interactions-layout.json",
 					"item-entity-action-conformance.json", "backpack-create-disassembly.json", "storage-menu.json", "storage-tanks.json",
 					"storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json", "storage-compression.json",
 					"storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "vanilla-double-chest-upgrade.json",
@@ -114,7 +114,7 @@ class RegressionSuiteParserTest {
 					"linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json", "linked-storage-interoperability.json",
 					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json", "jei-recipe-transfer.json"),
 					indexedPaths);
-			assertEquals(42, indexedPaths.size());
+			assertEquals(43, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 
 			Path resourceDirectory = Path.of("src", "main", "resources", "devclientautomation", "regressions");
@@ -123,7 +123,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(43, physicalJson.size());
+				assertEquals(44, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 
@@ -169,7 +169,7 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(357, testCount);
+			assertEquals(358, testCount);
 			assertEquals(35, fixtureCount);
 		}
 	}

@@ -18,6 +18,7 @@ import net.p3pp3rf1y.devclientautomation.input.VirtualInputState;
 import net.p3pp3rf1y.devclientautomation.mixin.KeyMappingAccess;
 import net.p3pp3rf1y.devclientautomation.mixin.MouseHandlerAccess;
 import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionActionMetadata;
+import net.p3pp3rf1y.devclientautomation.regression.actions.RegressionPeer;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -35,6 +36,7 @@ public final class RegressionEndpoints {
 		endpoints.register("/regression/status", RegressionEndpoints::status);
 		endpoints.register("/regression/cancel", RegressionEndpoints::cancel);
 		endpoints.register("/regression/probe-background-attack", RegressionEndpoints::probeBackgroundAttack);
+		RegressionPeer.register(endpoints);
 	}
 
 	private static void catalog(HttpExchange exchange) throws IOException {
@@ -81,7 +83,7 @@ public final class RegressionEndpoints {
 			}
 			return HttpJson.toJson(RegressionCoordinator.get().start(suiteId, testId, HttpJson.string(request, "conformanceFailureAction", ""),
 					HttpJson.string(request, "actionFailureAfter", ""), HttpJson.bool(request, "cleanupFailure", false),
-					HttpJson.string(request, "preparationToken", ""), reportContext(request, exchange)));
+					HttpJson.string(request, "preparationToken", ""), reportContext(request, exchange), HttpJson.integer(request, "peerPort", 0)));
 		});
 	}
 
@@ -108,6 +110,10 @@ public final class RegressionEndpoints {
 		appendRerunOption(command, request, "suiteId", "Suite");
 		appendRerunOption(command, request, "testId", "Test");
 		command.append(" -BaseUrl 'http://127.0.0.1:").append(port).append("'");
+		int peerPort = HttpJson.integer(request, "peerPort", 0);
+		if (peerPort > 0) {
+			command.append(" -WithPeer -PeerBaseUrl 'http://127.0.0.1:").append(peerPort).append("'");
+		}
 		appendRerunOption(command, request, "conformanceFailureAction", "ConformanceFailureAction");
 		appendRerunOption(command, request, "actionFailureAfter", "ActionFailureAfter");
 		appendRerunOption(command, request, "preparationToken", "PreparationToken");
