@@ -136,19 +136,19 @@ class RegressionSuiteParserTest {
 			JsonArray index = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray();
 			List<String> indexedPaths = index.asList().stream().map(entry -> entry.getAsString()).toList();
 
-			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-crafting-tweaks.json", "backpack-cooking.json",
-					"backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json", "backpack-jukebox-death.json",
-					"reliquary-resurrection.json", "reliquary-curios.json", "inventory-interactions-keybind.json", "inventory-interactions-layout.json",
-					"item-actions-client.json", "fluid-orientation.json", "item-entity-action-conformance.json", "backpack-create-disassembly.json",
-					"storage-menu.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json", "storage-tanks-inmotion.json",
-					"storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json", "vanilla-double-chest-upgrade.json",
-					"moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json", "controller-deposit.json",
-					"controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json", "linked-storage-menu.json",
-					"linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json", "linked-storage-inception.json",
-					"linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json", "linked-storage-interoperability.json",
-					"linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json", "jei-recipe-transfer.json"),
-					indexedPaths);
-			assertEquals(45, indexedPaths.size());
+			assertEquals(List.of("backpack-menu.json", "backpack-crafting.json", "backpack-crafting-multiplayer.json", "backpack-crafting-tweaks.json",
+					"backpack-cooking.json", "backpack-sleeping.json", "backpack-filters.json", "backpack-restock.json", "backpack-pickup.json",
+					"backpack-jukebox-death.json", "reliquary-resurrection.json", "reliquary-curios.json", "inventory-interactions-keybind.json",
+					"inventory-interactions-layout.json", "item-actions-client.json", "fluid-orientation.json", "item-entity-action-conformance.json",
+					"backpack-create-disassembly.json", "storage-menu.json", "storage-tanks.json", "storage-tanks-create.json", "storage-tanks-sable.json",
+					"storage-tanks-inmotion.json", "storage-compression.json", "storage-break-drop-limit.json", "storage-packed-chest-waterlogging.json",
+					"vanilla-double-chest-upgrade.json", "moving-linked-storage.json", "tier-upgrade-recipes.json", "controller-link.json",
+					"controller-deposit.json", "controller-manual-deposit.json", "linked-storage-action-conformance.json", "linked-storage-resources.json",
+					"linked-storage-menu.json", "linked-storage-sorting.json", "linked-storage-controller-lifecycle.json", "linked-storage-restart.json",
+					"linked-storage-inception.json", "linked-storage-fluid-lock.json", "linked-pump-fluid-transfer.json",
+					"linked-storage-interoperability.json", "linked-storage-mob-catcher.json", "linked-storage-settings.json", "storage-shulker-preview.json",
+					"jei-recipe-transfer.json"), indexedPaths);
+			assertEquals(46, indexedPaths.size());
 			assertEquals(indexedPaths.size(), new HashSet<>(indexedPaths).size());
 			Path resourceDirectory = Path.of(System.getProperty("devclientautomation.testProjectDirectory", "."), "src", "main", "resources",
 					"devclientautomation", "regressions");
@@ -157,7 +157,7 @@ class RegressionSuiteParserTest {
 						.sorted().toList();
 				Set<String> expectedJson = new HashSet<>(indexedPaths);
 				expectedJson.add("index.json");
-				assertEquals(46, physicalJson.size());
+				assertEquals(47, physicalJson.size());
 				assertEquals(expectedJson, new HashSet<>(physicalJson));
 			}
 			int testCount = 0;
@@ -205,7 +205,7 @@ class RegressionSuiteParserTest {
 					}
 				}
 			}
-			assertEquals(370, testCount);
+			assertEquals(371, testCount);
 			assertEquals(35, fixtureCount);
 		}
 	}

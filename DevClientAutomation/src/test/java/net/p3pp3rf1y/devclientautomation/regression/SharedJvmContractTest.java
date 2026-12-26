@@ -195,6 +195,8 @@ class SharedJvmContractTest {
 			moving.setSlot|1|minecraft:client,sophisticatedstorageinmotion
 			moving.setUpgrade|1|minecraft:client,sophisticatedstorageinmotion
 			observe.heldBackpackJukeboxSound|1|minecraft:client,sophisticatedbackpacks
+			peer.action|1|minecraft:client
+			peer.connect|1|minecraft:client
 			player.breakTargetBlock|2|minecraft:client
 			player.clearMainHand|1|minecraft:client
 			player.createMainHandItem|1|minecraft:client
@@ -232,6 +234,7 @@ class SharedJvmContractTest {
 	private static final String CANONICAL_SUITE_TESTS = """
 			backpack-menu:number-key-swap-after-search-slot-reflow,held-quickcraft-retains-first-slot-through-resize,gold-to-diamond-to-netherite-uses-real-workstations,iron-to-gold-to-diamond-uses-real-crafting-table,vanilla-workstation-actions-execute-with-valid-fixture,vanilla-workstation-actions-reject-invalid-context,vanilla-workstation-actions-cleanup-closes-screen,vanilla-workstation-harness-cleanup-restores-baseline,held-backpack-tank-battery-swap-preserves-slot-layout,held-backpack-memory-tank-shrink-restore,creative-placement-preserves-oversized-stacks-with-spare-space,creative-placement-preserves-oversized-stacks-in-full-backpack,backpack-actions-execute-with-valid-fixture,placed-backpack-opens-synchronized-menu,held-backpack-opens-synchronized-item-menu,placed-backpack-menu-click-and-quick-move-stay-synchronized,linked-held-backpack-opens-with-enchanted-book,linked-placed-backpack-opens-with-enchanted-book,linked-held-backpack-quick-move-stays-synchronized,linked-placed-backpack-quick-move-stays-synchronized,linked-held-backpack-menu-receives-slot-delta,tank-upgrade-bucket-processing-is-atomic-and-persistent
 			backpack-crafting:shapeless-recipe-insertion-replacement-and-removal,shaped-recipe-completion-repeated-take-and-reopen,shift-craft-refills-grid-and-exhausts-storage,recipe-remainder-replaced-by-next-recipe,upgrade-slot-actions-reject-invalid-context-and-time-out,crafting-cleanup-restores-player-baseline
+			backpack-crafting-multiplayer:placed-backpack-crafting-preview-refreshes-for-guest
 			backpack-crafting-tweaks:crafting-menu-survives-reinitialize-reopen-and-disconnect,crafting-buttons-survive-toggle-reinitialize-and-reopen,crafting-tweaks-actions-live-contracts
 			backpack-cooking:normal-smelting-wet-sponge-retains-water-bucket,auto-smelting-wet-sponge-retains-water-bucket-prepare,auto-smelting-wet-sponge-water-bucket-restart
 			backpack-sleeping:placed-backpack-deploys-and-packs-sleeping-bag,key-setting-survives-deploy-and-pack,sleeping-bag-deployment-survives-block-entity-reload,sleep-eligibility-preserves-spawn-and-sleeping-bag,head-support-loss-packs-sleeping-bag,occupied-foot-support-loss-wakes-and-packs,backpack-removal-cleans-up-occupied-sleeping-bag,sneak-pickup-after-sleeping-bag-deployment-restores-chest-slot,empty-inventory-interaction-takes-priority-over-sleeping-bag
@@ -307,7 +310,7 @@ class SharedJvmContractTest {
 			fixture.chunk.reloadBlockEntities await.playerCraftingResult assert.doubleChest assert.packedDoubleChestDrop fixture.storage.createLockTool player.openInventory
 			fixture.player.setGameMode menu.clickPlayerInventorySlot menu.clickVanillaSlot menu.dragVanillaSlot assert.shulkerPreviewState assert.vanillaMenuSlot menu.clickStorageSlot
 			assert.backpackSlotReflow assert.fluidOrientation fixture.fillOrientationBackpack fixture.fluidOrientationPack assert.reliquaryCurios assert.inventoryNoResultsRecolor assert.itemActionsHighlight menu.clickUpgradeSlot menu.openUpgradeTab
-			menu.setUpgradeTab assert.craftingTweakButtons menu.clickCraftingTweakButton screen.reinitialize
+			peer.connect peer.action menu.setUpgradeTab assert.craftingTweakButtons menu.clickCraftingTweakButton screen.reinitialize
 			menu.setCraftingRefill assert.upgradeSlot assert.movingMenuPresentation menu.clickSlot
 			menu.quickMovePlayerInventorySlot menu.quickMoveBackpackStorageSlot menu.close await.menuClosed
 			""";
@@ -322,8 +325,8 @@ class SharedJvmContractTest {
 	void allReturnsCanonicalActionMetadataInRegistrationOrder() {
 		Map<String, RegressionActionMetadata> all = new RegressionActionRegistry().all();
 
-		assertEquals(213, all.size());
-		assertEquals(213, CANONICAL_ACTION_METADATA.lines().count());
+		assertEquals(215, all.size());
+		assertEquals(215, CANONICAL_ACTION_METADATA.lines().count());
 		assertEquals(CANONICAL_ACTION_METADATA.strip(),
 				all.values().stream().sorted(java.util.Comparator.comparing(metadata -> metadata.id()))
 						.map(metadata -> metadata.id() + "|" + metadata.revision() + "|" + String.join(",", metadata.dependencies().stream().sorted().toList()))
@@ -398,17 +401,36 @@ class SharedJvmContractTest {
 	}
 
 	@Test
+	void peerActionsBindOnlySupportedGuestOperations() {
+		var registry = new RegressionActionRegistry();
+		var peer = registry.require("peer.action");
+
+		assertEquals(Set.of("minecraft:client", "sophisticatedcore"), peer.bind(json("""
+				{"action":"assert.upgradeSlot","args":{"slot":9,"item":"minecraft:oak_planks","count":4}}
+				"""), "guest preview").dependencies());
+		assertThrows(IllegalArgumentException.class, () -> peer.bind(json("""
+				{"action":"await.menu","args":{"kind":"backpackItem"}}
+				"""), "guest menu"));
+		assertThrows(IllegalArgumentException.class, () -> peer.bind(json("""
+				{"action":"menu.clickUpgradeSlot","args":{"slot":9}}
+				"""), "guest click"));
+		assertThrows(IllegalArgumentException.class, () -> registry.require("peer.connect").bind(json("""
+				{"port":25565}
+				"""), "guest connection"));
+	}
+
+	@Test
 	void catalogJsonExposesIndexedSuitesAndActionMetadata() {
 		Map<String, RegressionSuite> suites = RegressionCoordinator.loadSuites();
 		JsonObject catalog = JsonParser.parseString(RegressionEndpoints.catalogJson(new RegressionActionRegistry().all(), suites)).getAsJsonObject();
 		JsonObject actions = catalog.getAsJsonObject("actions");
 
-		assertEquals(45, suites.size());
-		assertEquals(370, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
+		assertEquals(46, suites.size());
+		assertEquals(371, suites.values().stream().mapToInt(suite -> suite.tests().size()).sum());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonArray("suites").asList().stream().map(e -> e.getAsString()).toList());
 		assertEquals(suites.keySet().stream().toList(), catalog.getAsJsonObject("suiteTests").keySet().stream().toList());
 		assertEquals(List.of(CANONICAL_ACTION_ORDER.strip().split("\\s+")), actions.keySet().stream().toList());
-		assertEquals(213, actions.size());
+		assertEquals(215, actions.size());
 		assertCatalogActionMetadata(actions);
 		assertEquals(3, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-jukebox-death").size());
 		assertEquals(22, catalog.getAsJsonObject("suiteTests").getAsJsonArray("backpack-menu").size());

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "suiteId": "backpack-crafting-multiplayer",
+  "requires": [],
+  "isolation": "testCell",
+  "tests": [
+    {
+      "id": "placed-backpack-crafting-preview-refreshes-for-guest",
+      "tags": ["backpack", "crafting", "multiplayer", "sync"],
+      "timeoutTicks": 1000,
+      "steps": [
+        {"id": "survival", "action": "fixture.player.setGameMode", "args": {"mode": "survival"}},
+        {"id": "backpack", "action": "backpack.createInMainHand", "args": {"tier": "diamond"}},
+        {"id": "crafting-upgrade", "action": "fixture.backpack.setUpgrade", "args": {"item": "sophisticatedbackpacks:crafting_upgrade"}},
+        {"id": "place-backpack", "action": "backpack.placeHeld"},
+        {"id": "await-backpack", "action": "await.backpackBlock"},
+        {"id": "empty-hand", "action": "player.clearMainHand"},
+        {"id": "oak-log", "action": "player.setInventorySlot", "args": {"slot": 9, "item": "minecraft:oak_log", "count": 1}},
+        {"id": "connect-guest", "action": "peer.connect"},
+        {"id": "host-open", "action": "player.useTargetBlock"},
+        {"id": "host-menu", "action": "await.menu"},
+        {"id": "host-crafting-tab", "action": "menu.openUpgradeTab"},
+        {"id": "guest-open", "action": "peer.action", "args": {"action": "player.useTargetBlock"}},
+        {"id": "guest-menu", "action": "peer.action", "args": {"action": "await.menu"}},
+        {"id": "guest-crafting-tab", "action": "peer.action", "args": {"action": "menu.openUpgradeTab"}},
+        {"id": "guest-initially-empty", "action": "peer.action", "args": {"action": "assert.upgradeSlot", "args": {"slot": 9, "item": "minecraft:air", "count": 0, "stableTicks": 2}}},
+        {"id": "host-pick-log", "action": "menu.clickStorageSlot", "args": {"area": "player", "slot": 9, "click": "pickup"}},
+        {"id": "host-insert-log", "action": "menu.clickUpgradeSlot", "args": {"slot": 0}},
+        {"id": "host-sees-preview", "action": "assert.upgradeSlot", "args": {"slot": 9, "item": "minecraft:oak_planks", "count": 4}},
+        {"id": "guest-sees-preview", "action": "peer.action", "args": {"action": "assert.upgradeSlot", "args": {"slot": 9, "item": "minecraft:oak_planks", "count": 4, "stableTicks": 2}}},
+        {"id": "host-remove-log", "action": "menu.clickUpgradeSlot", "args": {"slot": 0}},
+        {"id": "host-preview-cleared", "action": "assert.upgradeSlot", "args": {"slot": 9, "item": "minecraft:air", "count": 0}},
+        {"id": "guest-preview-cleared", "action": "peer.action", "args": {"action": "assert.upgradeSlot", "args": {"slot": 9, "item": "minecraft:air", "count": 0, "stableTicks": 2}}},
+        {"id": "host-return-log", "action": "menu.clickStorageSlot", "args": {"area": "player", "slot": 9, "click": "pickup"}}
+      ]
+    }
+  ]
+}

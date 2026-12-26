@@ -20,7 +20,8 @@ param(
     [string]$FlightRecordingSettings,
     # Internal handoff for the maintained one-case runner. This script never moves a runtime.
     [switch]$QuarantineDisposableRuntime,
-    [switch]$ObserveWrapperReturn
+    [switch]$ObserveWrapperReturn,
+    [switch]$Peer
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,6 +44,10 @@ if ($CuriosRuntime -and ($Loader -ne 'neoforge' -or -not $MinimalRuntime -or -no
     throw 'CuriosRuntime requires a fresh owned minimal NeoForge regression launch with world loading and CloseOnExit.'
 }
 . "$PSScriptRoot\client-lifecycle.ps1"
+if ($Peer -and ($LoadWorld -or -not $DisposableRuntimeDirectory)) {
+    throw 'A regression peer requires an unloaded, disposable client.'
+}
+
 if ($ObserveWrapperReturn) {
     foreach ($option in 'WorldName','RecipeViewer','CuriosRuntime','FlightRecordingSettings','QuarantineDisposableRuntime','ShowLauncherWindow','KeepClientOpen','PreflightOnly') {
         if ($PSBoundParameters.ContainsKey($option) -and ($option -cne 'KeepClientOpen' -or $KeepClientOpen)) {
@@ -249,6 +254,7 @@ if ($validationDirectory) { $gradleCommand = "$gradleCommand -I `"$validationIni
 if ($runtime.id) {
     $gradleCommand = "$gradleCommand -Pdev_client_regression_game_directory=`"$($runtime.directory)`" -Pdev_client_disposable_runtime_directory=`"$($runtime.directory)`" -Pdev_client_disposable_runtime_id=$($runtime.id) -Pdev_client_disposable_world_name=`"$($runtime.worldName)`""
 }
+if ($Peer) { $gradleCommand = "$gradleCommand -Pdev_client_regression_peer=true" }
 
 $cmdMode = if ($CloseOnExit) { '/c' } else { '/k' }
 $launcherWindowStyle = if ($ShowLauncherWindow) { 'Normal' } else { 'Minimized' }
