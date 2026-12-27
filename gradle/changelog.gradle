@@ -1,0 +1,168 @@
+import groovy.json.JsonSlurper
+
+project.ext.changelog = ""
+
+def runGitCommand = { List<String> command ->
+    def process = new ProcessBuilder(command)
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+            .start()
+    def output = process.inputStream.getText('UTF-8').trim()
+    def exitCode = process.waitFor()
+    if (exitCode != 0) {
+        throw new GradleException("Git command failed (${command.join(' ')}): ${output}")
+    }
+    return output
+}
+
+def removeHighUnicodeChars = { String text ->
+    text.codePoints()
+            .filter { codePoint -> codePoint <= 0x007F }
+            .collect { codePoint -> new String(Character.toChars(codePoint)) }
+            .join('')
+}
+
+def formatMultilineMessage = { String message ->
+    def lines = message.split('\n')
+    def formattedMessage = lines[0].trim()
+    if (lines.size() > 1) {
+        formattedMessage += "\n" + lines[1..-1].collect { line ->
+            def trimmedLine = line.trim()
+            if (trimmedLine.startsWith('-')) {
+                trimmedLine = trimmedLine.substring(1).trim()
+            }
+            "    - ${trimmedLine}"
+        }.join('\n')
+    }
+    return formattedMessage
+}
+
+def removeDevSection = { String message ->
+    def devIndex = message.indexOf('[DEV]')
+    if (devIndex != -1) {
+        return message.substring(0, devIndex).trim()
+    }
+    return message
+}
+
+def normalizeCommitMessage = { String commitMessage ->
+    def normalized = removeHighUnicodeChars(commitMessage)
+    normalized = removeDevSection(normalized)
+    normalized = normalized.replaceFirst(/^[-*]\s+/, '')
+    return normalized
+}
+
+def splitCommitMessages = { String output ->
+    output.split('\u001e')
+            .collect { it.trim() }
+            .findAll { !it.isEmpty() }
+}
+
+def gitRevisionExists = { String revision ->
+    if (revision == null || revision.trim().isEmpty()) {
+        return false
+    }
+
+    def process = new ProcessBuilder(['git', 'rev-parse', '--verify', revision.trim() + '^{commit}'])
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+            .start()
+    process.inputStream.getText('UTF-8')
+    return process.waitFor() == 0
+}
+
+def loadCommitMessagesFromRange = { String range, String source ->
+    if (range == null || range.trim().isEmpty()) {
+        return []
+    }
+
+    def commitMessages = splitCommitMessages(runGitCommand(['git', 'log', '--pretty=format:%B%x1e', range.trim()]))
+    logger.info("${source} changelog source (${range}): ${commitMessages}")
+    return commitMessages
+}
+
+def loadCommitMessagesFromGitHubPushEvent = {
+    def eventPath = System.getenv('GITHUB_EVENT_PATH')
+    if (eventPath == null || eventPath.trim().isEmpty()) {
+        return []
+    }
+
+    def eventFile = new File(eventPath)
+    if (!eventFile.exists()) {
+        return []
+    }
+
+    def event = new JsonSlurper().parse(eventFile)
+    if (event.before == null || event.after == null || event.before ==~ /^0+$/) {
+        return []
+    }
+
+    if (!gitRevisionExists(event.before) || !gitRevisionExists(event.after)) {
+        logger.lifecycle("Skipping GitHub push event changelog range because one of its revisions is not available locally: ${event.before}..${event.after}")
+        return []
+    }
+
+    return loadCommitMessagesFromRange("${event.before}..${event.after}", 'GitHub push event')
+}
+
+def loadCommitMessages = {
+    def explicitRangeMessages = loadCommitMessagesFromRange(System.getenv('CHANGELOG_COMMIT_RANGE'), 'Explicit range')
+    if (!explicitRangeMessages.isEmpty()) {
+        return explicitRangeMessages
+    }
+
+    def pushedCommitMessages = loadCommitMessagesFromGitHubPushEvent()
+    if (!pushedCommitMessages.isEmpty()) {
+        return pushedCommitMessages
+    }
+
+    def latestCommitHash = runGitCommand(['git', 'rev-parse', 'HEAD'])
+    def parentCommits = runGitCommand(['git', 'rev-list', '--parents', '-n', '1', latestCommitHash]).split('\s+')
+    logger.info("Parent commits: ${parentCommits}")
+
+    def commitMessages = []
+    if (parentCommits.size() > 2) {
+        def firstParent = parentCommits[1]
+        def secondParent = parentCommits[2]
+        commitMessages = splitCommitMessages(runGitCommand(['git', 'log', '--pretty=format:%B%x1e', "${firstParent}..${secondParent}"]))
+        logger.info("Merge commit changelog source: ${commitMessages}")
+    }
+
+    if (commitMessages.isEmpty()) {
+        commitMessages = splitCommitMessages(runGitCommand(['git', 'log', '-1', '--pretty=format:%B%x1e']))
+        logger.info("Fallback changelog source: ${commitMessages}")
+    }
+
+    return commitMessages
+}
+
+tasks.register('generateChangelog') {
+    doLast {
+        def changelog = new StringBuilder()
+        def features = []
+        def fixes = []
+
+        loadCommitMessages().each { commitMessage ->
+            def normalizedCommitMessage = normalizeCommitMessage(commitMessage)
+
+            if (normalizedCommitMessage.startsWith('feat: ')) {
+                features.add(normalizedCommitMessage.replaceFirst('feat: ', '').trim())
+            } else if (normalizedCommitMessage.startsWith('fix: ')) {
+                fixes.add(normalizedCommitMessage.replaceFirst('fix: ', '').trim())
+            }
+        }
+
+        if (features) {
+            changelog.append("### Features\n")
+            features.each { feature -> changelog.append("- ${formatMultilineMessage(feature)}\n") }
+        }
+
+        if (fixes) {
+            changelog.append("### Fixes\n")
+            fixes.each { fix -> changelog.append("- ${formatMultilineMessage(fix)}\n") }
+        }
+
+        logger.info("Compiled changelog: ${changelog}")
+        project.ext.changelog = changelog.toString()
+    }
+}
