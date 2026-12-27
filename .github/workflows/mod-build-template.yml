@@ -7,9 +7,17 @@ on:
         required: false
         type: string
         default: ""
+      validation_only:
+        description: Skip publishing, package cleanup, and Discord notifications
+        required: false
+        type: boolean
+        default: false
 
 env:
   JAVA_VERSION: "21"
+  SHARED_BUILD_CONFIG_REF: "1.21.x"
+  # Bump when any shared Gradle script or the PMD ruleset changes.
+  SHARED_BUILD_CONFIG_VERSION: "1"
 
 jobs:
   gate:
@@ -51,6 +59,79 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: zulu
+
+      - name: Restore shared build configuration cache
+        id: shared-config-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/shared-build-config
+          key: shared-build-config-${{ env.SHARED_BUILD_CONFIG_REF }}-v${{ env.SHARED_BUILD_CONFIG_VERSION }}
+
+      - name: Download shared build configuration
+        if: steps.shared-config-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="$RUNNER_TEMP/shared-build-config"
+          mkdir -p "$config/gradle" "$config/config/pmd"
+          download() {
+            local path="$1"
+            curl --fail --silent --show-error --location \
+              --retry 5 --retry-connrefused --retry-max-time 180 \
+              --connect-timeout 15 --max-time 60 \
+              "https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/$SHARED_BUILD_CONFIG_REF/$path?v=$SHARED_BUILD_CONFIG_VERSION" \
+              --output "$config/$path.tmp"
+            mv "$config/$path.tmp" "$config/$path"
+          }
+          download gradle/spotless.gradle
+          download gradle/code-quality.gradle
+          download config/pmd/ruleset.xml
+          download gradle/changelog.gradle
+          printf 'source %s\nversion %s\n' "$SHARED_BUILD_CONFIG_REF" "$SHARED_BUILD_CONFIG_VERSION" > "$config/sources.txt"
+
+      - &install_shared_build_config
+        name: Install shared build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="$RUNNER_TEMP/shared-build-config"
+          for path in gradle/spotless.gradle gradle/code-quality.gradle gradle/changelog.gradle config/pmd/ruleset.xml; do
+            test -s "$config/$path"
+          done
+          mkdir -p "$GITHUB_WORKSPACE/../gradle" "$GITHUB_WORKSPACE/../config/pmd"
+          cp "$config/gradle/"*.gradle "$GITHUB_WORKSPACE/../gradle/"
+          cp "$config/config/pmd/ruleset.xml" "$GITHUB_WORKSPACE/../config/pmd/ruleset.xml"
+
+      - name: Save shared build configuration cache
+        if: steps.shared-config-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/shared-build-config
+          key: ${{ steps.shared-config-cache.outputs.cache-primary-key }}
+
+      - name: Summarize shared build configuration
+        env:
+          CACHE_HIT: ${{ steps.shared-config-cache.outputs.cache-hit == 'true' }}
+          VALIDATION_ONLY: ${{ inputs.validation_only }}
+        shell: bash
+        run: |
+          {
+            echo '### Shared build configuration'
+            printf -- '- Configuration branch: `%s`\n' "$SHARED_BUILD_CONFIG_REF"
+            printf -- '- Configuration cache version: `%s`\n' "$SHARED_BUILD_CONFIG_VERSION"
+            printf -- '- Exact cache hit: %s\n' "$CACHE_HIT"
+            printf -- '- Validation only (no publishing): %s\n' "$VALIDATION_ONLY"
+            echo '- Downstream jobs use the shared-build-config artifact from this run.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload shared build configuration
+        uses: actions/upload-artifact@v6
+        with:
+          name: shared-build-config
+          path: ${{ runner.temp }}/shared-build-config/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Restore Gradle wrapper
         id: wrapper-cache
@@ -233,6 +314,7 @@ jobs:
     name: Publish to GitHub Packages
     runs-on: ubuntu-latest
     needs: [build, gate]
+    if: ${{ !inputs.validation_only }}
     permissions:
       contents: read
       packages: write
@@ -245,6 +327,14 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: zulu
+
+      - &download_shared_build_config
+        name: Download shared build configuration artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: shared-build-config
+          path: ${{ runner.temp }}/shared-build-config
+      - *install_shared_build_config
 
       - name: Restore Gradle wrapper
         uses: actions/cache/restore@v5
@@ -384,7 +474,7 @@ jobs:
     name: Publish to CurseForge
     runs-on: ubuntu-latest
     needs: [build, gate]
-    if: needs.gate.outputs.should_publish_cf_mr == 'true'
+    if: needs.gate.outputs.should_publish_cf_mr == 'true' && !inputs.validation_only
     steps:
       - uses: actions/checkout@v6
         with:
@@ -393,6 +483,10 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: zulu
+
+      - *download_shared_build_config
+      - *install_shared_build_config
+
       - name: Restore Gradle wrapper
         uses: actions/cache/restore@v5
         with:
@@ -419,7 +513,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    if: needs.gate.outputs.should_publish_cf_mr == 'true'
+    if: needs.gate.outputs.should_publish_cf_mr == 'true' && !inputs.validation_only
     steps:
       - uses: actions/checkout@v6
         with:
@@ -428,6 +522,10 @@ jobs:
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: zulu
+
+      - *download_shared_build_config
+      - *install_shared_build_config
+
       - name: Restore Gradle wrapper
         uses: actions/cache/restore@v5
         with:
@@ -459,6 +557,9 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: zulu
 
+      - *download_shared_build_config
+      - *install_shared_build_config
+
       - name: Restore Gradle wrapper
         uses: actions/cache/restore@v5
         with:
@@ -474,9 +575,7 @@ jobs:
           name: build-libs
           path: .
       - name: Run code quality checks
-        run: |
-          ./gradlew spotlessCheck
-          ./gradlew pmdMain
+        run: ./gradlew spotlessCheck pmdMain
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -497,7 +596,7 @@ jobs:
       - publish_modrinth
       - publish_curseforge
       - code_quality
-    if: success()
+    if: success() && !inputs.validation_only
     steps:
       - uses: tsickert/discord-webhook@v7.0.0
         with:
