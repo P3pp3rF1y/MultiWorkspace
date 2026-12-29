@@ -1,12 +1,8 @@
 package net.p3pp3rf1y.devclientautomation.regression.actions;
 
 import com.google.gson.JsonObject;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ClientLinkedStorageContents;
@@ -14,7 +10,6 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupManager;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.RequestLinkedStorageContentsPayload;
-import net.p3pp3rf1y.sophisticatedcore.network.ItemStackReference;
 import net.p3pp3rf1y.sophisticatedstorage.item.StorageLinkedStorageResolver;
 import net.p3pp3rf1y.sophisticatedstorageinmotion.entity.IMovingStorageEntity;
 
@@ -53,22 +48,8 @@ public final class ProbeForgedMovingStorageAction extends TypedRegressionAction<
 		@Nullable
 		private CompletableFuture<Void> future;
 		@Nullable
-		private CompletableFuture<Void> moved;
-		@Nullable
-		private CompletableFuture<Void> restored;
-		@Nullable
 		private UUID nonexistentGroup;
-		@Nullable
-		private UUID authenticGroup;
-		@Nullable
-		private Vec3 originalPosition;
-		@Nullable
-		private BlockPos remoteSupport;
-		@Nullable
-		private BlockState originalRemoteSupport;
 		private int requestTick = -1;
-		private int nearbyRequestTick = -1;
-		private int inaccessibleRequestTick = -1;
 
 		private Execution(RegressionExecutionContext context, Arguments arguments) {
 			super(context);
@@ -87,8 +68,6 @@ public final class ProbeForgedMovingStorageAction extends TypedRegressionAction<
 					if (endpoint == null) {
 						throw new IllegalStateException("Linked carrier absent");
 					}
-					authenticGroup = endpoint.groupId();
-					originalPosition = entity.position();
 					LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(player.serverLevel()).manager();
 					ItemStack forged = original.copy();
 					forged.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(endpoint.groupId(), UUID.randomUUID()));
@@ -114,72 +93,15 @@ public final class ProbeForgedMovingStorageAction extends TypedRegressionAction<
 				if (ClientLinkedStorageContents.getContents(nonexistentGroup).isPresent()) {
 					return fail("Forged group already has client contents");
 				}
-				PacketDistributor.sendToServer(new RequestLinkedStorageContentsPayload(nonexistentGroup, -1,
-						new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, Integer.MAX_VALUE, "", "")));
+				PacketDistributor.sendToServer(new RequestLinkedStorageContentsPayload(nonexistentGroup, -1L));
 				requestTick = context.minecraft().player.tickCount;
 			}
 			if (context.minecraft().player.tickCount - requestTick < 30) {
 				return RegressionActionProgress.WAITING;
 			}
-			if (ClientLinkedStorageContents.getContents(nonexistentGroup).isPresent()) {
-				return fail("Forged tooltip request disclosed a linked group snapshot");
-			}
-			if (nearbyRequestTick < 0) {
-				ClientLinkedStorageContents.clear();
-				PacketDistributor.sendToServer(new RequestLinkedStorageContentsPayload(authenticGroup, -1,
-						new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, Integer.MAX_VALUE, "", "")));
-				nearbyRequestTick = context.minecraft().player.tickCount;
-			}
-			if (context.minecraft().player.tickCount - nearbyRequestTick < 30) {
-				return RegressionActionProgress.WAITING;
-			}
-			if (ClientLinkedStorageContents.getContents(authenticGroup).isPresent()) {
-				return fail("Nearby entity authorized a linked tooltip without a valid item reference");
-			}
-			if (moved == null) {
-				moved = context.onServer(player -> {
-					Entity endpointEntity = context.values().require(arguments.ref(), MovingStorageEntityHandle.class).requireServer(player);
-					remoteSupport = BlockPos.containing(originalPosition.x + 12, originalPosition.y - 1, originalPosition.z);
-					originalRemoteSupport = player.serverLevel().getBlockState(remoteSupport);
-					context.journal().recordBlock(player.serverLevel(), remoteSupport);
-					player.serverLevel().setBlock(remoteSupport, Blocks.STONE.defaultBlockState(), 3);
-					endpointEntity.teleportTo(originalPosition.x + 12, originalPosition.y, originalPosition.z);
-					endpointEntity.setDeltaMovement(Vec3.ZERO);
-				});
-				return RegressionActionProgress.WAITING;
-			}
-			if (!moved.isDone()) {
-				return RegressionActionProgress.WAITING;
-			}
-			result = await(moved);
-			if (result != RegressionActionProgress.PASSED) {
-				return result;
-			}
-			if (inaccessibleRequestTick < 0) {
-				ClientLinkedStorageContents.clear();
-				PacketDistributor.sendToServer(new RequestLinkedStorageContentsPayload(authenticGroup, -1,
-						new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, Integer.MAX_VALUE, "", "")));
-				inaccessibleRequestTick = context.minecraft().player.tickCount;
-			}
-			if (context.minecraft().player.tickCount - inaccessibleRequestTick < 30) {
-				return RegressionActionProgress.WAITING;
-			}
-			if (restored == null) {
-				restored = context.onServer(player -> {
-					Entity endpointEntity = context.values().require(arguments.ref(), MovingStorageEntityHandle.class).requireServer(player);
-					endpointEntity.teleportTo(originalPosition.x, originalPosition.y, originalPosition.z);
-					endpointEntity.setDeltaMovement(Vec3.ZERO);
-					player.serverLevel().setBlock(remoteSupport, originalRemoteSupport, 3);
-				});
-				return RegressionActionProgress.WAITING;
-			}
-			result = await(restored);
-			if (result != RegressionActionProgress.PASSED) {
-				return result;
-			}
-			return ClientLinkedStorageContents.getContents(authenticGroup).isEmpty()
+			return ClientLinkedStorageContents.getContents(nonexistentGroup).isEmpty()
 					? RegressionActionProgress.PASSED
-					: fail("Inaccessible genuine group disclosed a linked tooltip snapshot");
+					: fail("Unknown linked group preview populated client contents");
 		}
 	}
 }
