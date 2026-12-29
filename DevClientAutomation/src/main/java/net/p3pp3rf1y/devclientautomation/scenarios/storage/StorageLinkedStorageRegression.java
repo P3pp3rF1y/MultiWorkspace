@@ -48,8 +48,6 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointRole;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageService;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageSnapshotProfile;
-import net.p3pp3rf1y.sophisticatedcore.linkedstorage.RequestLinkedStorageContentsPayload;
-import net.p3pp3rf1y.sophisticatedcore.network.ItemStackReference;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.PrimaryMatch;
@@ -2375,6 +2373,7 @@ public final class StorageLinkedStorageRegression {
 			LinkedStorageEndpointData endpoint = endpoint(primary, "tooltip primary");
 			primary.getStorageWrapper().getInventoryHandler().setStackInSlot(0, new ItemStack(Items.DIAMOND, 7));
 			primary.getStorageWrapper().getInventoryHandler().saveInventory();
+			configureMagnet(primary);
 			ItemStack original = player.getInventory().getItem(8).copy();
 			level.destroyBlock(pos, true, player);
 			List<ItemEntity> carriers = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1),
@@ -2391,22 +2390,29 @@ public final class StorageLinkedStorageRegression {
 		try {
 			waitForClientTooltipCarrier(fixture);
 			AutomationRuntime.runOnClient(() -> {
-				ItemStack carrier = Minecraft.getInstance().player.getInventory().getItem(fixture.inventorySlot());
-				require(StorageItemClient.getTooltipImage(carrier) instanceof LinkedStorageTooltip tooltip
+				Minecraft minecraft = Minecraft.getInstance();
+				ItemStack carrier = minecraft.player.getInventory().getItem(fixture.inventorySlot());
+				StackStorageWrapper wrapper = StackStorageWrapper.fromStack(minecraft.level.registryAccess(), carrier);
+				require(wrapper.getContentsUuid().filter(fixture.endpoint().groupId()::equals).isPresent(),
+						"Linked storage tooltip carrier did not use its group UUID for contents lookup");
+				require(StorageItemClient.getLinkedStorageTooltipImage(carrier) instanceof LinkedStorageTooltip tooltip
 						&& tooltip.role() == LinkedStorageEndpointRole.PRIMARY && tooltip.groupId().equals(fixture.endpoint().groupId()),
 						"Production linked tooltip did not expose the PRIMARY role and canonical group");
-				ClientPacketDistributor.sendToServer(new RequestLinkedStorageContentsPayload(fixture.endpoint().groupId(), -1L,
-						new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, fixture.inventorySlot(), "", "")));
 				return true;
 			});
 			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 			while (System.nanoTime() < deadline) {
-				if (AutomationRuntime.runOnClient(
-						() -> Minecraft.getInstance().player != null && ClientLinkedStorageContents.getRevision(fixture.endpoint().groupId()).isPresent()
-								&& count(
-										StackStorageWrapper.fromStack(Minecraft.getInstance().level.registryAccess(),
-												Minecraft.getInstance().player.getInventory().getItem(fixture.inventorySlot())).getInventoryHandler(),
-										Items.DIAMOND) == 7))
+				if (AutomationRuntime.runOnClient(() -> {
+					Minecraft minecraft = Minecraft.getInstance();
+					if (minecraft.player == null || minecraft.level == null
+							|| ClientLinkedStorageContents.getRevision(fixture.endpoint().groupId()).isEmpty()) {
+						return false;
+					}
+					StackStorageWrapper wrapper = StackStorageWrapper.fromStack(minecraft.level.registryAccess(),
+							minecraft.player.getInventory().getItem(fixture.inventorySlot()));
+					return count(wrapper.getInventoryHandler(), Items.DIAMOND) == 7
+							&& wrapper.getUpgradeHandler().getStackInSlot(0).is(ModItems.MAGNET_UPGRADE.get());
+				}))
 					return;
 				sleep(50);
 			}
