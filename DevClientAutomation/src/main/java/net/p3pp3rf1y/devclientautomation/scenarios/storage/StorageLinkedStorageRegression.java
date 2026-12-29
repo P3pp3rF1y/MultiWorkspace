@@ -24,7 +24,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -41,8 +40,6 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointRole;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageService;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageSnapshotProfile;
-import net.p3pp3rf1y.sophisticatedcore.linkedstorage.RequestLinkedStorageContentsPayload;
-import net.p3pp3rf1y.sophisticatedcore.network.ItemStackReference;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilterType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeHandler;
@@ -723,6 +720,7 @@ public final class StorageLinkedStorageRegression {
 			primary.getStorageWrapper().getInventoryHandler().saveInventory();
 			require(countCanonicalItem(level, endpoint.groupId(), Items.DIAMOND) == 7,
 					"Tooltip fixture did not persist seven diamonds to canonical contents before breaking");
+			configureMagnet(primary);
 			ItemStack original = player.getInventory().getItem(8).copy();
 			level.destroyBlock(pos, true, player);
 			require(countCanonicalItem(level, endpoint.groupId(), Items.DIAMOND) == 7, "Breaking the linked primary cleared canonical tooltip contents");
@@ -742,11 +740,12 @@ public final class StorageLinkedStorageRegression {
 			AutomationRuntime.runOnClient(() -> {
 				Minecraft minecraft = Minecraft.getInstance();
 				ItemStack carrier = minecraft.player.getInventory().getItem(fixture.inventorySlot());
-				require(StorageItemClient.getTooltipImage(carrier) instanceof LinkedStorageTooltip tooltip
+				StackStorageWrapper wrapper = StackStorageWrapper.fromStack(minecraft.level.registryAccess(), carrier);
+				require(wrapper.getContentsUuid().filter(fixture.endpoint().groupId()::equals).isPresent(),
+						"Linked storage tooltip carrier did not use its group UUID for contents lookup");
+				require(StorageItemClient.getLinkedStorageTooltipImage(carrier) instanceof LinkedStorageTooltip tooltip
 						&& tooltip.role() == LinkedStorageEndpointRole.PRIMARY && tooltip.groupId().equals(fixture.endpoint().groupId()),
 						"Production linked tooltip did not expose the PRIMARY role and canonical group");
-				ClientPacketDistributor.sendToServer(new RequestLinkedStorageContentsPayload(fixture.endpoint().groupId(), -1L,
-						new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, fixture.inventorySlot(), "", "")));
 				ItemStack originalCarried = minecraft.player.containerMenu.getCarried().copy();
 				minecraft.player.containerMenu.setCarried(carrier.copy());
 				try {
@@ -762,12 +761,17 @@ public final class StorageLinkedStorageRegression {
 			});
 			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 			while (System.nanoTime() < deadline) {
-				if (AutomationRuntime.runOnClient(() -> Minecraft.getInstance().player != null && Minecraft.getInstance().level != null
-						&& ClientLinkedStorageContents.getRevision(fixture.endpoint().groupId()).isPresent()
-						&& count(
-								StackStorageWrapper.fromStack(Minecraft.getInstance().level.registryAccess(),
-										Minecraft.getInstance().player.getInventory().getItem(fixture.inventorySlot())).getInventoryHandler(),
-								Items.DIAMOND) == 7)) {
+				if (AutomationRuntime.runOnClient(() -> {
+					Minecraft minecraft = Minecraft.getInstance();
+					if (minecraft.player == null || minecraft.level == null
+							|| ClientLinkedStorageContents.getRevision(fixture.endpoint().groupId()).isEmpty()) {
+						return false;
+					}
+					StackStorageWrapper wrapper = StackStorageWrapper.fromStack(minecraft.level.registryAccess(),
+							minecraft.player.getInventory().getItem(fixture.inventorySlot()));
+					return count(wrapper.getInventoryHandler(), Items.DIAMOND) == 7
+							&& wrapper.getUpgradeHandler().getStackInSlot(0).is(ModItems.MAGNET_UPGRADE.get());
+				})) {
 					return;
 				}
 				sleep(50);
