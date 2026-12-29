@@ -33,9 +33,6 @@ import net.p3pp3rf1y.devclientautomation.bridge.AutomationRuntime;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.*;
-import net.p3pp3rf1y.sophisticatedcore.network.ItemStackReference;
-import net.p3pp3rf1y.sophisticatedcore.network.PacketHandler;
-import net.p3pp3rf1y.sophisticatedcore.network.RequestLinkedStorageContentsMessage;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.magnet.MagnetUpgradeWrapper;
@@ -1063,6 +1060,9 @@ public final class StorageLinkedStorageRegression {
 					"Could not create linked storage for dropped-stack tooltip regression");
 			primary.getStorageWrapper().getInventoryHandler().setStackInSlot(0, new ItemStack(Items.DIAMOND, 7));
 			primary.getStorageWrapper().getInventoryHandler().saveInventory();
+			UpgradeHandler upgrades = primary.getStorageWrapper().getUpgradeHandler();
+			upgrades.setStackInSlot(0, new ItemStack(ModItems.MAGNET_UPGRADE.get()));
+			upgrades.saveInventory();
 			UUID groupId = requireEndpoint(primary, "dropped linked stack primary").groupId();
 			GameType originalGameMode = player.gameMode.getGameModeForPlayer();
 			int inventorySlot = 8;
@@ -1104,18 +1104,13 @@ public final class StorageLinkedStorageRegression {
 					return false;
 				}
 				ItemStack stack = minecraft.player.getInventory().getItem(fixture.inventorySlot());
-				if (!(stack.getItem() instanceof WoodStorageBlockItem storageItem)) {
+				if (!(stack.getItem() instanceof WoodStorageBlockItem)) {
 					return false;
 				}
-				Object tooltip = storageItem.getTooltipImage(stack).orElse(null);
-				boolean validTooltip = tooltip instanceof LinkedStorageTooltip linkedTooltip && linkedTooltip.role() == LinkedStorageEndpointRole.PRIMARY
+				Object tooltip = StorageItemClient.getLinkedStorageTooltipImage(stack);
+				return tooltip instanceof LinkedStorageTooltip linkedTooltip && linkedTooltip.role() == LinkedStorageEndpointRole.PRIMARY
 						&& linkedTooltip.groupId().equals(fixture.groupId())
 						&& new StackStorageWrapper(stack).getContentsUuid().filter(fixture.groupId()::equals).isPresent();
-				if (validTooltip) {
-					PacketHandler.INSTANCE.sendToServer(new RequestLinkedStorageContentsMessage(fixture.groupId(), -1L,
-							new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, fixture.inventorySlot(), "", "")));
-				}
-				return validTooltip;
 			})) {
 				return;
 			}
@@ -1132,8 +1127,9 @@ public final class StorageLinkedStorageRegression {
 				if (minecraft.player == null || ClientLinkedStorageContents.getRevision(fixture.groupId()).isEmpty()) {
 					return false;
 				}
-				return count(new StackStorageWrapper(minecraft.player.getInventory().getItem(fixture.inventorySlot())).getInventoryHandler(),
-						Items.DIAMOND) == 7;
+				StackStorageWrapper wrapper = new StackStorageWrapper(minecraft.player.getInventory().getItem(fixture.inventorySlot()));
+				return count(wrapper.getInventoryHandler(), Items.DIAMOND) == 7
+						&& wrapper.getUpgradeHandler().getStackInSlot(0).is(ModItems.MAGNET_UPGRADE.get());
 			})) {
 				return;
 			}
