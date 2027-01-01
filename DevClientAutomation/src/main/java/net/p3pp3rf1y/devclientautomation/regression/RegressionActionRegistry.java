@@ -791,7 +791,7 @@ public final class RegressionActionRegistry {
 			case "assert.tankCrafting" -> Set.of("minecraft:client", "sophisticatedstorageinmotion");
 			default -> Set.of("minecraft:client", "sophisticatedstorage");
 		};
-		return new LazyOptionalRegressionAction(id, id.equals("assert.tank") || id.equals("capability.tankFluid") ? "2" : "1", dependencies,
+		return new LazyOptionalRegressionAction(id, Set.of("assert.tank", "assert.tankMenu", "capability.tankFluid").contains(id) ? "2" : "1", dependencies,
 				"net.p3pp3rf1y.devclientautomation.regression.actions." + implementation, (args, description) -> validateTankArguments(id, args, description),
 				args -> switch (id) {
 					case "assert.movingTank" -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOVING_STORAGE);
@@ -879,16 +879,20 @@ public final class RegressionActionRegistry {
 				tankString(args, "result", description);
 			}
 			case "assert.tankMenu" -> {
-				LazyOptionalRegressionAction.requireOnly(args, Set.of("slot", "item", "count", "cursor", "cursorCount"), description);
+				LazyOptionalRegressionAction.requireOnly(args, Set.of("area", "slot", "item", "count", "cursor", "cursorCount", "fluid"), description);
+				String area = args.has("area") ? tankString(args, "area", description) : "extra";
+				if (!Set.of("extra", "upgrade").contains(area))
+					throw new IllegalArgumentException("Invalid tank slot area on " + description);
 				if (!args.has("slot"))
 					throw new IllegalArgumentException("Missing argument slot on " + description);
 				optionalTankInteger(args, "slot", false, description);
-				if (RegressionJsonNumbers.integer(args.get("slot")) > 3)
+				if (area.equals("extra") && RegressionJsonNumbers.integer(args.get("slot")) > 3)
 					throw new IllegalArgumentException("Tank container slot must be 0..3 on " + description);
 				tankString(args, "item", description);
 				optionalTankInteger(args, "count", false, description);
 				optionalTankString(args, "cursor", description);
 				optionalTankInteger(args, "cursorCount", false, description);
+				optionalTankString(args, "fluid", description);
 			}
 			case "fixture.moving.placement" -> {
 				LazyOptionalRegressionAction.requireOnly(args, Set.of("kind", "dispenser"), description);

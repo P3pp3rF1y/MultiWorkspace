@@ -5,6 +5,56 @@
   "isolation": "testCell",
   "tests": [
     {
+      "id":"storage-slot-double-click-collects-matching-stack",
+      "tags":["tank","menu","runtimeConformance"],
+      "timeoutTicks":700,
+      "steps":[
+        {"id":"survival","action":"fixture.player.setGameMode","args":{"mode":"survival"}},
+        {"id":"tank","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank"}},
+        {"id":"place","action":"player.placeHeldBlock"},
+        {"id":"first-stack","action":"player.setInventorySlot","args":{"slot":9,"item":"minecraft:stick","count":1}},
+        {"id":"second-stack","action":"player.setInventorySlot","args":{"slot":10,"item":"minecraft:stick","count":2}},
+        {"id":"clear","action":"player.clearMainHand"},
+        {"id":"open","action":"player.useTankSegment"},
+        {"id":"menu","action":"await.menu","args":{"kind":"storageBlock"}},
+        {"id":"double-click-first","action":"menu.clickStorageSlot","args":{"area":"player","slot":9,"click":"doubleClick"}},
+        {"id":"combined-cursor","action":"assert.tankMenu","args":{"slot":0,"item":"minecraft:air","count":0,"cursor":"minecraft:stick","cursorCount":3}},
+        {"id":"both-stacks-collected","action":"assert.inventoryCount","args":{"target":"player","item":"minecraft:stick","count":0,"client":true}},
+        {"id":"close","action":"menu.close"},
+        {"id":"closed","action":"await.menuClosed"}
+      ]
+    },
+    {
+      "id":"placed-overfilled-tank-double-click-keeps-stack-upgrade",
+      "tags":["tank","menu","stack"],
+      "timeoutTicks":1000,
+      "steps":[
+        {"id":"survival","action":"fixture.player.setGameMode","args":{"mode":"survival"}},
+        {"id":"tank","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:iron_tank"}},
+        {"id":"place","action":"player.placeHeldBlock"},
+        {"id":"stack-upgrade","action":"player.createMainHandItem","args":{"item":"sophisticatedstorage:stack_upgrade_tier_1"}},
+        {"id":"install","action":"player.useTankSegment"},
+        {"id":"fill-water-above-base-capacity","action":"capability.tankFluid","args":{"amount":30000}},
+        {"id":"cursor-stack","action":"player.setInventorySlot","args":{"slot":9,"item":"sophisticatedstorage:stack_upgrade_tier_1","count":1}},
+        {"id":"second-matching-stack","action":"player.setInventorySlot","args":{"slot":10,"item":"sophisticatedstorage:stack_upgrade_tier_1","count":1}},
+        {"id":"clear","action":"player.clearMainHand"},
+        {"id":"open","action":"player.useTankSegment"},
+        {"id":"menu","action":"await.menu","args":{"kind":"storageBlock"}},
+        {"id":"overfilled","action":"assert.tank","args":{"amount":30000,"capacity":32000,"upgrades":1,"menu":true}},
+        {"id":"installed-before-double-click","action":"assert.tankMenu","args":{"area":"upgrade","slot":0,"item":"sophisticatedstorage:stack_upgrade_tier_1","fluid":"minecraft:water"}},
+        {"id":"double-click-player-upgrade","action":"menu.clickStorageSlot","args":{"area":"player","slot":9,"click":"doubleClick"}},
+        {"id":"collected-only-loose-upgrade","action":"assert.tankMenu","args":{"area":"upgrade","slot":0,"item":"sophisticatedstorage:stack_upgrade_tier_1","cursor":"sophisticatedstorage:stack_upgrade_tier_1","cursorCount":2,"fluid":"minecraft:water"}},
+        {"id":"no-loose-stack-remains","action":"assert.inventoryCount","args":{"target":"player","item":"sophisticatedstorage:stack_upgrade_tier_1","count":0,"client":true}},
+        {"id":"preserved","action":"assert.tank","args":{"amount":30000,"capacity":32000,"upgrades":1,"menu":true}},
+        {"id":"stow-cursor","action":"menu.clickStorageSlot","args":{"area":"player","slot":9,"click":"pickup"}},
+        {"id":"drain-to-base-capacity","action":"capability.tankFluid","args":{"amount":14000,"drain":true}},
+        {"id":"remove-upgrade","action":"menu.clickStorageSlot","args":{"area":"upgrade","slot":0,"click":"pickup"}},
+        {"id":"removed-on-both-sides","action":"assert.tankMenu","args":{"area":"upgrade","slot":0,"item":"minecraft:air","count":0,"cursor":"sophisticatedstorage:stack_upgrade_tier_1","cursorCount":1,"fluid":"minecraft:water"}},
+        {"id":"retains-base-capacity","action":"assert.tank","args":{"amount":16000,"capacity":16000,"upgrades":0,"menu":true}},
+        {"id":"close","action":"menu.close"}
+      ]
+    },
+    {
       "id":"drop-packed-column-break-replace",
       "tags":["tank","packing","break"],
       "timeoutTicks":1000,

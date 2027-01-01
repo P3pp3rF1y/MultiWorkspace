@@ -13,14 +13,14 @@ public final class ClickStorageMenuSlotAction extends TypedRegressionAction<Clic
 	public record Arguments(String area, int slot, String click) {
 	}
 	public ClickStorageMenuSlotAction() {
-		super("menu.clickStorageSlot", "1", Set.of("minecraft:client", "sophisticatedcore"));
+		super("menu.clickStorageSlot", "2", Set.of("minecraft:client", "sophisticatedcore"));
 	}
 	@Override
 	protected Arguments parseArguments(JsonObject args, String description) {
 		requireOnly(args, Set.of("area", "slot", "click"), description);
 		String area = requireString(args, "area", description);
 		String click = requireString(args, "click", description);
-		if (!Set.of("storage", "player", "upgrade", "extra").contains(area) || !Set.of("pickup", "quickMove").contains(click)) {
+		if (!Set.of("storage", "player", "upgrade", "extra").contains(area) || !Set.of("pickup", "quickMove", "doubleClick").contains(click)) {
 			throw new IllegalArgumentException("Unsupported storage menu area or click on " + description);
 		}
 		int slot = optionalNonNegativeInt(args, "slot", 0, description);
@@ -52,10 +52,17 @@ public final class ClickStorageMenuSlotAction extends TypedRegressionAction<Clic
 				String slotBefore = menu.getSlot(slot).getItem().toString();
 				String cursorBefore = menu.getCarried().toString();
 				Slot target = menu.getSlot(slot);
-				VirtualInput.moveToSlot(screen, slot);
-				if (!VirtualInput.click(screen, screen.getGuiLeft() + target.x + 8, screen.getGuiTop() + target.y + 8, 0,
-						arguments.click().equals("quickMove") ? 1 : 0)) {
-					return fail("Storage slot click was not handled by the screen");
+				int clicks = arguments.click().equals("doubleClick") ? 2 : 1;
+				// Dispatch both full clicks in one tick so vanilla's same-slot double-click window applies.
+				for (int click = 1; click <= clicks; click++) {
+					if (context.minecraft().screen != screen || context.minecraft().player.containerMenu != menu || menu.getSlot(slot) != target) {
+						return failAssertion("Storage screen, menu or target slot changed before click " + click);
+					}
+					VirtualInput.moveToSlot(screen, slot);
+					if (!VirtualInput.click(screen, screen.getGuiLeft() + target.x + 8, screen.getGuiTop() + target.y + 8, 0,
+							arguments.click().equals("quickMove") ? 1 : 0)) {
+						return fail("Storage slot click " + click + " was not handled by the screen");
+					}
 				}
 				observe(Map.of("menuId", menu.containerId, "slot", slot, "area", arguments.area(), "inventorySlot", arguments.slot(), "click",
 						arguments.click(), "slotBefore", slotBefore, "cursorBefore", cursorBefore),
