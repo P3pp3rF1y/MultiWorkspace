@@ -148,7 +148,18 @@ sourceSets.main.java.exclude(
         'net/p3pp3rf1y/devclientautomation/regression/actions/PrepareCreateTankRigAction.java',
         'net/p3pp3rf1y/devclientautomation/regression/actions/RotateCreateTankAction.java',
         'net/p3pp3rf1y/devclientautomation/regression/actions/TransferMountedTankFluidAction.java',
-        'net/p3pp3rf1y/devclientautomation/regression/actions/UseMountedTankAction.java'
+        'net/p3pp3rf1y/devclientautomation/regression/actions/UseMountedTankAction.java',
+        'net/p3pp3rf1y/devclientautomation/compat/create/CreateTrainRegressionCompat.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/PrepareCreateTrainRigAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/PlaceCreateTrainTankAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/PlaceCreateTrainDepotAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/AssembleCreateTrainAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/BindCreateTrainTankAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/UpdateCarriageCargoAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/AssertCreateCarriageDepotAction.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/CreateTrainRig.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/CreateCarriageHandle.java',
+        'net/p3pp3rf1y/devclientautomation/regression/actions/CarriageDepot.java'
 )
 
 ['SablePlotOccupancy', 'SableRegressionCompat', 'SableSubLevelCleaner'].each {

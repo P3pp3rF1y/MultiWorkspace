@@ -8,6 +8,8 @@ public final class RegressionValueTypes {
 	public static final String MOVING_STORAGE = PACKAGE + "MovingStorageEntityHandle";
 	public static final String TANK_RIG = PACKAGE + "CreateTankRig";
 	public static final String MOUNTED_TANK = PACKAGE + "MountedTankHandle";
+	public static final String TRAIN_RIG = PACKAGE + "CreateTrainRig";
+	public static final String CARRIAGE = PACKAGE + "CreateCarriageHandle";
 	public static final String MOUNTED_STORAGE = PACKAGE + "MountedLinkedStorageHandle";
 	public static final String MENU_BASELINE = PACKAGE + "CaptureLinkedMenuRevisionAction$Baseline";
 	public static final String NESTED_STORAGE = PACKAGE + "NestedMovingStorageSnapshot";
