@@ -103,13 +103,17 @@ public final class VirtualInput {
 	}
 
 	public static boolean click(Screen screen, double x, double y, int button, int modifiers) {
+		return click(screen, x, y, button, modifiers, false);
+	}
+
+	public static boolean click(Screen screen, double x, double y, int button, int modifiers, boolean doubleClick) {
 		move(x, y);
 		return VirtualInputState.withModifiers(modifiers, () -> {
 			screen.afterMouseAction();
 			MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, modifiers));
-			boolean handled = ClientHooks.onScreenMouseClickedPre(screen, event, false);
+			boolean handled = ClientHooks.onScreenMouseClickedPre(screen, event, doubleClick);
 			if (!handled) {
-				handled = ClientHooks.onScreenMouseClickedPost(screen, event, false, screen.mouseClicked(event, false));
+				handled = ClientHooks.onScreenMouseClickedPost(screen, event, doubleClick, screen.mouseClicked(event, doubleClick));
 			}
 			if (!ClientHooks.onScreenMouseReleasedPre(screen, event)) {
 				ClientHooks.onScreenMouseReleasedPost(screen, event, screen.mouseReleased(event));

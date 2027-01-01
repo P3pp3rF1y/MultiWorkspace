@@ -127,6 +127,9 @@ class TankActionBindingTest {
 				new Binding("fixture.storage.dropPacked", "{\"enabled\":false}"),
 				new Binding("assert.tank", "{\"present\":false,\"tankDrops\":1,\"droppedPacked\":0}"),
 				new Binding("menu.clickStorageSlot", "{\"area\":\"extra\",\"slot\":2,\"click\":\"quickMove\"}"),
+				new Binding("menu.clickStorageSlot", "{\"area\":\"upgrade\",\"click\":\"doubleClick\"}"),
+				new Binding("assert.tankMenu",
+						"{\"area\":\"upgrade\",\"slot\":0,\"item\":\"sophisticatedstorage:stack_upgrade_tier_1\",\"fluid\":\"minecraft:water\"}"),
 				new Binding("assert.tank", "{\"cursorItem\":\"minecraft:bucket\",\"containerSlot\":3,\"containerItem\":\"minecraft:experience_bottle\"}"),
 				new Binding("menu.clickPumpControl", "{\"control\":\"input\"}"), new Binding("menu.clickPumpControl", "{\"control\":\"hand\",\"upgrade\":1}"),
 				new Binding("diagnostic.screenshot", "{\"name\":\"tank-menu\"}"), new Binding("fixture.tank.spawnExperience", "{\"experience\":5}"),
@@ -139,6 +142,11 @@ class TankActionBindingTest {
 
 	private static Stream<Binding> invalidBindings() {
 		return Stream.of(new Binding("menu.clickTankGauge", "{\"fill\":true}"), new Binding("assert.tank", "{\"containerSlot\":4}"),
+				new Binding("menu.clickStorageSlot", "{\"area\":\"upgrade\",\"click\":\"pickupAll\"}"),
+				new Binding("menu.clickStorageSlot", "{\"area\":\"player\",\"slot\":36,\"click\":\"doubleClick\"}"),
+				new Binding("assert.tankMenu", "{\"area\":\"extra\",\"slot\":4,\"item\":\"minecraft:air\"}"),
+				new Binding("assert.tankMenu", "{\"area\":\"unknown\",\"slot\":0,\"item\":\"minecraft:air\"}"),
+				new Binding("assert.tankMenu", "{\"slot\":0,\"item\":\"minecraft:air\",\"fluid\":1}"),
 				new Binding("fixture.storage.dropPacked", "{\"enabled\":\"true\"}"), new Binding("fixture.storage.dropPacked", "{\"unknown\":true}"),
 				new Binding("assert.tank", "{\"droppedPacked\":-1}"), new Binding("menu.clickPumpControl", "{\"control\":\"unknown\"}"),
 				new Binding("menu.clickPumpControl", "{\"control\":\"world\",\"upgrade\":-1}"),
