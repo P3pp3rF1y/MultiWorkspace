@@ -130,15 +130,18 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-// 1.20.1 lane, but do not put those implementations in this target's compile closure.
+// Keep optional Create implementations in source without compiling them against the older Create artifact.
 ['MountBackpackOnCartAction', 'SetMountedBackpackSlotAction', 'DisassembleCartBackpackAction',
  'MountLinkedStorageAction', 'SetMountedStorageSlotAction', 'AssertMountedLinkedStorageAction',
  'MountedLinkedStorageHandle', 'MountedChestPosition', 'AssembleCreateTankAction', 'AssertCreateTankAction',
  'AssertCreateTankPartitionAction', 'ConnectTankFluidInterfaceAction', 'CreateTankRig', 'DisassembleCreateTankAction',
   'MountedTankHandle', 'MountTankCartAction', 'ObstructTankDisassemblyAction', 'PrepareCreateTankRigAction', 'RotateCreateTankAction',
- 'TransferMountedTankFluidAction', 'UseMountedTankAction'].each {
+  'TransferMountedTankFluidAction', 'UseMountedTankAction', 'PrepareCreateTrainRigAction', 'PlaceCreateTrainTankAction',
+  'PlaceCreateTrainDepotAction', 'AssembleCreateTrainAction', 'BindCreateTrainTankAction', 'UpdateCarriageCargoAction',
+  'AssertCreateCarriageDepotAction', 'CreateTrainRig', 'CreateCarriageHandle', 'CarriageDepot'].each {
     sourceSets.main.java.exclude "**/regression/actions/${it}.java"
 }
+sourceSets.main.java.exclude '**/compat/create/CreateTrainRegressionCompat.java'
 
 ['SablePlotOccupancy', 'SableRegressionCompat', 'SableSubLevelCleaner'].each {
     sourceSets.main.java.exclude "**/compat/sable/${it}.java"
