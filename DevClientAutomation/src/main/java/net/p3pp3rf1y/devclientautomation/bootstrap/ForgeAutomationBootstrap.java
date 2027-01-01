@@ -4,8 +4,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.ModList;
 import net.p3pp3rf1y.devclientautomation.DevClientAutomation;
 import net.p3pp3rf1y.devclientautomation.DevClientAutomationClient;
+import net.p3pp3rf1y.devclientautomation.compat.create.CreateTrainRegressionCompat;
 import net.p3pp3rf1y.devclientautomation.input.BackgroundInputPolicy;
 import net.p3pp3rf1y.devclientautomation.mixin.SoundEngineAccess;
 import net.p3pp3rf1y.devclientautomation.mixin.SoundManagerAccess;
@@ -22,6 +24,9 @@ public final class ForgeAutomationBootstrap {
 	}
 
 	public static void init() {
+		if (ModList.get().isLoaded("create")) {
+			CreateTrainRegressionCompat.register();
+		}
 		DevClientAutomationClient.init();
 		MinecraftForge.EVENT_BUS.addListener(ForgeAutomationBootstrap::clientTick);
 	}

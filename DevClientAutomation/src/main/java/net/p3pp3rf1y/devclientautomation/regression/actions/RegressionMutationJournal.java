@@ -50,6 +50,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** Write-ahead world mutation record, independent of the reusable test cell. Server thread only. */
@@ -115,6 +116,22 @@ public final class RegressionMutationJournal {
 		} catch (RuntimeException e) {
 			envelope.put("state", previous);
 			throw e;
+		}
+	}
+
+	// If a newly created resource cannot be recorded, compensate while its exact identity is still known.
+	void updateExternalResource(UUID id, CompoundTag state, Consumer<CompoundTag> compensate) {
+		try {
+			updateExternalResource(id, state);
+		} catch (RuntimeException failure) {
+			try {
+				compensate.accept(state);
+			} catch (RuntimeException | Error cleanupFailure) {
+				if (cleanupFailure != failure) {
+					failure.addSuppressed(cleanupFailure);
+				}
+			}
+			throw failure;
 		}
 	}
 

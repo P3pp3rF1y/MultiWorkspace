@@ -33,6 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -78,7 +79,9 @@ class RegressionMutationJournalExternalResourceTest {
 		UUID id = journal.recordExternalResource(uniqueType(), state("phase", "pending"));
 		CompoundTag updated = state("phase", "deleting");
 
-		journal.updateExternalResource(id, updated);
+		journal.updateExternalResource(id, updated, unrecorded -> {
+			throw new AssertionError("A persisted resource must not be compensated");
+		});
 		CompoundTag persistedImmediately = externalResources().getCompound(0);
 		updated.putString("phase", "mutated");
 		journal.createStorageIdentity();
@@ -123,6 +126,33 @@ class RegressionMutationJournalExternalResourceTest {
 		journal.createStorageIdentity();
 
 		assertEquals("pending", externalResources().getCompound(0).getCompound("state").getString("phase"));
+	}
+
+	@Test
+	void failedResourceClaimCompensatesAndKeepsPersistenceFailurePrimary() throws IOException {
+		RegressionMutationJournal journal = RegressionMutationJournal.open(journalPlayer(), "claim-compensation");
+		UUID owner = UUID.randomUUID();
+		UUID train = UUID.randomUUID();
+		CompoundTag initial = new CompoundTag();
+		initial.putUUID("owner", owner);
+		UUID id = journal.recordExternalResource(uniqueType(), initial);
+		CompoundTag claimed = initial.copy();
+		claimed.putUUID("train", train);
+		Files.createDirectory(tempPath());
+		IllegalStateException cleanupFailure = new IllegalStateException("cleanup failed");
+
+		IllegalStateException failure = assertThrows(IllegalStateException.class, () -> journal.updateExternalResource(id, claimed, unrecorded -> {
+			assertEquals(owner, unrecorded.getUUID("owner"));
+			assertEquals(train, unrecorded.getUUID("train"));
+			throw cleanupFailure;
+		}));
+
+		assertTrue(failure.getMessage().contains("Could not persist recovery journal"));
+		assertEquals(1, failure.getSuppressed().length);
+		assertSame(cleanupFailure, failure.getSuppressed()[0]);
+		Files.delete(tempPath());
+		journal.createStorageIdentity();
+		assertEquals(initial, externalResources().getCompound(0).getCompound("state"));
 	}
 
 	@Test
