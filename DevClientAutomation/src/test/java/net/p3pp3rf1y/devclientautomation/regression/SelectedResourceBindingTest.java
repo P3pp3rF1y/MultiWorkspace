@@ -93,7 +93,7 @@ class SelectedResourceBindingTest {
 			}
 		}
 		assertEquals(22, SELECTED.length);
-		assertEquals(35, JsonParser.parseString(resource("storage-tanks.json")).getAsJsonObject().getAsJsonArray("tests").size());
+		assertEquals(37, JsonParser.parseString(resource("storage-tanks.json")).getAsJsonObject().getAsJsonArray("tests").size());
 		assertEquals(cases, selectedCases.size());
 		assertTrue(cases >= 60);
 		assertTrue(fixtures >= 9);
