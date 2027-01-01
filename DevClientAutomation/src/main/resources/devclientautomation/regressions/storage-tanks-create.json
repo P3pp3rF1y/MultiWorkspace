@@ -383,6 +383,24 @@
         {"id":"open-top-again","action":"player.useMountedTank","args":{"ref":"mounted","segment":2}},
         {"id":"reopened-top-menu","action":"assert.createTank","args":{"ref":"mounted","segment":2,"height":3,"amount":12000,"capacity":192000,"upgrades":1,"owners":1,"totalCapacity":192000,"menuAmount":12000}}
       ]
+    },
+    {
+      "id":"train-tank-and-depot-sync",
+      "tags":["tank","train","render","sync"],
+      "timeoutTicks":900,
+      "steps":[
+        {"id":"item","action":"fixture.tank.item","args":{"amount":12000,"upgraded":true}},
+        {"id":"rig","action":"fixture.create.trainRig","args":{"saveAs":"train"}},
+        {"id":"place-tank","action":"fixture.create.placeTrainTank","args":{"ref":"train","saveAs":"tank"}},
+        {"id":"place-depot","action":"fixture.create.placeTrainDepot","args":{"ref":"train","item":"minecraft:copper_ingot"}},
+        {"id":"assemble","action":"create.assembleTrain","args":{"ref":"train","saveAs":"carriage"}},
+        {"id":"bind-tank","action":"create.bindTrainTank","args":{"ref":"carriage","tank":"tank","saveAs":"mounted"}},
+        {"id":"spawn-depot","action":"assert.createCarriageDepot","args":{"ref":"carriage","item":"minecraft:copper_ingot"}},
+        {"id":"spawn-tank","action":"assert.createTank","args":{"ref":"mounted","segment":0,"height":1,"amount":12000,"capacity":64000,"upgrades":1,"owners":1,"totalCapacity":64000}},
+        {"id":"change-cargo","action":"fixture.create.updateCarriageCargo","args":{"ref":"carriage","amount":1000,"item":"minecraft:iron_ingot"}},
+        {"id":"updated-depot","action":"assert.createCarriageDepot","args":{"ref":"carriage","item":"minecraft:iron_ingot"}},
+        {"id":"updated-tank","action":"assert.createTank","args":{"ref":"mounted","segment":0,"height":1,"amount":11000,"capacity":64000,"upgrades":1,"owners":1,"totalCapacity":64000}}
+      ]
     }
   ]
 }

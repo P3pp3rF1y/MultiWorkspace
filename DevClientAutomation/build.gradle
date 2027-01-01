@@ -142,9 +142,12 @@ tasks.withType(JavaCompile).configureEach {
  'MountedLinkedStorageHandle', 'MountedChestPosition', 'AssembleCreateTankAction', 'AssertCreateTankAction',
   'AssertCreateTankPartitionAction', 'ConnectTankFluidInterfaceAction', 'CreateTankRig', 'DisassembleCreateTankAction',
   'MountedTankHandle', 'MountTankCartAction', 'ObstructTankDisassemblyAction', 'PrepareCreateTankRigAction', 'RotateCreateTankAction',
- 'TransferMountedTankFluidAction', 'UseMountedTankAction'].each {
+ 'TransferMountedTankFluidAction', 'UseMountedTankAction', 'PrepareCreateTrainRigAction', 'PlaceCreateTrainTankAction',
+ 'PlaceCreateTrainDepotAction', 'AssembleCreateTrainAction', 'BindCreateTrainTankAction', 'UpdateCarriageCargoAction',
+ 'AssertCreateCarriageDepotAction', 'CreateTrainRig', 'CreateCarriageHandle', 'CarriageDepot'].each {
     sourceSets.main.java.exclude "**/regression/actions/${it}.java"
 }
+sourceSets.main.java.exclude '**/compat/create/CreateTrainRegressionCompat.java'
 // No Sable/Companion 26.1 artifacts exist in this target. Keep the optional
 // implementations in source without linking their APIs into the active client.
 ['SablePlotOccupancy', 'SableRegressionCompat', 'SableSubLevelCleaner'].each {

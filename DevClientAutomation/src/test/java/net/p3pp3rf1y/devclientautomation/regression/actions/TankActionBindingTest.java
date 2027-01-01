@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,6 +75,51 @@ class TankActionBindingTest {
 		assertEquals(RegressionValueContract.EMPTY, rejected.values());
 		assertThrows(IllegalArgumentException.class, () -> registry.require("player.placeMovingStorage")
 				.bind(JsonParser.parseString("{\"kind\":\"boat\",\"accepted\":false,\"saveAs\":\"tank\"}").getAsJsonObject(), "placement"));
+	}
+
+	@Test
+	void carriageFixtureAndCargoActionsBindIndependently() {
+		RegressionActionRegistry registry = new RegressionActionRegistry();
+		RegressionAction fixture = registry.require("fixture.create.trainRig");
+		RegressionAction update = registry.require("fixture.create.updateCarriageCargo");
+		RegressionAction depot = registry.require("assert.createCarriageDepot");
+		RegressionActionInvocation rig = fixture.bind(JsonParser.parseString("{\"saveAs\":\"rig\"}").getAsJsonObject(), "train rig");
+		RegressionActionInvocation assembly = registry.require("create.assembleTrain")
+				.bind(JsonParser.parseString("{\"ref\":\"rig\",\"saveAs\":\"carriage\"}").getAsJsonObject(), "assemble train");
+		RegressionActionInvocation placeTank = registry.require("fixture.create.placeTrainTank")
+				.bind(JsonParser.parseString("{\"ref\":\"rig\",\"saveAs\":\"tank\"}").getAsJsonObject(), "place tank");
+		RegressionActionInvocation placeDepot = registry.require("fixture.create.placeTrainDepot")
+				.bind(JsonParser.parseString("{\"ref\":\"rig\",\"item\":\"minecraft:copper_ingot\"}").getAsJsonObject(), "place depot");
+		RegressionActionInvocation bindTank = registry.require("create.bindTrainTank")
+				.bind(JsonParser.parseString("{\"ref\":\"carriage\",\"tank\":\"tank\",\"saveAs\":\"mounted\"}").getAsJsonObject(), "bind tank");
+		RegressionActionInvocation mutation = update
+				.bind(JsonParser.parseString("{\"ref\":\"carriage\",\"amount\":1000,\"item\":\"minecraft:iron_ingot\"}").getAsJsonObject(), "cargo update");
+		RegressionActionInvocation assertion = depot.bind(JsonParser.parseString("{\"ref\":\"carriage\",\"item\":\"minecraft:iron_ingot\"}").getAsJsonObject(),
+				"cargo assertion");
+		for (RegressionActionInvocation action : List.of(rig, assembly, placeDepot, mutation, assertion)) {
+			assertInstanceOf(LazyOptionalRegressionAction.class, action.action());
+			assertEquals(Set.of("minecraft:client", "create"), action.dependencies());
+		}
+		RegressionValueContract fromRig = RegressionValueContract.consuming("rig", RegressionValueTypes.TRAIN_RIG);
+		assertEquals(RegressionValueContract.producing("rig", RegressionValueTypes.TRAIN_RIG), rig.values());
+		assertEquals(fromRig.and(RegressionValueContract.producing("carriage", RegressionValueTypes.CARRIAGE)), assembly.values());
+		assertEquals(fromRig, placeDepot.values());
+		assertEquals(fromRig.and(RegressionValueContract.producing("tank", RegressionValueTypes.TANK_RIG)), placeTank.values());
+		RegressionValueContract fromCarriage = RegressionValueContract.consuming("carriage", RegressionValueTypes.CARRIAGE);
+		assertEquals(fromCarriage.and(RegressionValueContract.consuming("tank", RegressionValueTypes.TANK_RIG))
+				.and(RegressionValueContract.producing("mounted", RegressionValueTypes.MOUNTED_TANK)), bindTank.values());
+		assertEquals(fromCarriage, mutation.values());
+		assertEquals(mutation.values(), assertion.values());
+		assertThrows(IllegalArgumentException.class, () -> fixture.bind(JsonParser.parseString("{}").getAsJsonObject(), "train rig"));
+		assertThrows(IllegalArgumentException.class,
+				() -> bindTank.action().bind(JsonParser.parseString("{\"ref\":\"carriage\",\"saveAs\":\"mounted\"}").getAsJsonObject(), "bind tank"));
+
+		for (String arguments : List.of("{\"ref\":\"tank\",\"item\":\"minecraft:iron_ingot\"}",
+				"{\"ref\":\"tank\",\"amount\":0,\"item\":\"minecraft:iron_ingot\"}")) {
+			assertThrows(IllegalArgumentException.class, () -> update.bind(JsonParser.parseString(arguments).getAsJsonObject(), "cargo update"));
+		}
+		assertThrows(IllegalArgumentException.class,
+				() -> depot.bind(JsonParser.parseString("{\"ref\":\"tank\",\"item\":\"Invalid:ID\"}").getAsJsonObject(), "cargo assertion"));
 	}
 
 	private static Stream<Binding> validBindings() {

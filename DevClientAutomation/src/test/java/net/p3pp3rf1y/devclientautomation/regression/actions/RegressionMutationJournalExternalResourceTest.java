@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -41,6 +42,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -87,7 +89,9 @@ class RegressionMutationJournalExternalResourceTest {
 		UUID id = journal.recordExternalResource(uniqueType(), state("phase", "pending"));
 		CompoundTag updated = state("phase", "deleting");
 
-		journal.updateExternalResource(id, updated);
+		journal.updateExternalResource(id, updated, unrecorded -> {
+			throw new AssertionError("A persisted resource must not be compensated");
+		});
 		CompoundTag persistedImmediately = externalResources().getCompoundOrEmpty(0);
 		updated.putString("phase", "mutated");
 		// Force another write to expose any alias retained by updateExternalResource.
@@ -133,6 +137,33 @@ class RegressionMutationJournalExternalResourceTest {
 		journal.createStorageIdentity();
 
 		assertEquals("pending", externalResources().getCompoundOrEmpty(0).getCompoundOrEmpty("state").getStringOr("phase", ""));
+	}
+
+	@Test
+	void failedResourceClaimCompensatesAndKeepsPersistenceFailurePrimary() throws IOException {
+		RegressionMutationJournal journal = RegressionMutationJournal.open(journalPlayer(), "claim-compensation");
+		UUID owner = UUID.randomUUID();
+		UUID train = UUID.randomUUID();
+		CompoundTag initial = new CompoundTag();
+		initial.store("owner", UUIDUtil.CODEC, owner);
+		UUID id = journal.recordExternalResource(uniqueType(), initial);
+		CompoundTag claimed = initial.copy();
+		claimed.store("train", UUIDUtil.CODEC, train);
+		Files.createDirectory(tempPath());
+		IllegalStateException cleanupFailure = new IllegalStateException("cleanup failed");
+
+		IllegalStateException failure = assertThrows(IllegalStateException.class, () -> journal.updateExternalResource(id, claimed, unrecorded -> {
+			assertEquals(owner, unrecorded.read("owner", UUIDUtil.CODEC).orElseThrow());
+			assertEquals(train, unrecorded.read("train", UUIDUtil.CODEC).orElseThrow());
+			throw cleanupFailure;
+		}));
+
+		assertTrue(failure.getMessage().contains("Could not persist recovery journal"));
+		assertEquals(1, failure.getSuppressed().length);
+		assertSame(cleanupFailure, failure.getSuppressed()[0]);
+		Files.delete(tempPath());
+		journal.createStorageIdentity();
+		assertEquals(initial, externalResources().getCompoundOrEmpty(0).getCompoundOrEmpty("state"));
 	}
 
 	@Test
