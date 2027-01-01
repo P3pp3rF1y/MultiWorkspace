@@ -200,16 +200,18 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public final class RegressionActionRegistry {
+	private static final String CREATE_CAPABILITY = "create";
 	private static final String STORAGE_CREATE_CAPABILITY = "sophisticatedstoragecreateintegration";
 	private static final String BACKPACK_CREATE_CAPABILITY = "sophisticatedbackpackscreateintegration";
 	private static final String SABLE_CAPABILITY = "sable";
 	private static final String SAVE_AS_ARGUMENT = "saveAs";
 	private static final String REF_ARGUMENT = "ref";
+	private static final String TANK_ARGUMENT = "tank";
 	private static final String ITEM_ARGUMENT = "item";
 	private static final String COUNT_ARGUMENT = "count";
 	private static final String CHECK_PRESENTATION_ARGUMENT = "checkPresentation";
 	// Matches ResourceLocation.tryBySeparator's namespace and path character sets without loading Minecraft in the JVM-only schema binder.
-	private static final Pattern RECIPE_RESOURCE_LOCATION = Pattern.compile("(?:[a-z0-9_.-]+:)?[a-z0-9/._-]+");
+	private static final Pattern RESOURCE_LOCATION = Pattern.compile("(?:[a-z0-9_.-]+:)?[a-z0-9/._-]+");
 	private final Map<String, RegressionAction> actions = new LinkedHashMap<>();
 
 	public RegressionActionRegistry() {
@@ -248,11 +250,36 @@ public final class RegressionActionRegistry {
 		register(lazyCreateAction("fixture.create.mountTankCart", STORAGE_CREATE_CAPABILITY, "MountTankCartAction", Set.of(SAVE_AS_ARGUMENT),
 				Set.of(SAVE_AS_ARGUMENT), Set.of(), Set.of(),
 				args -> RegressionValueContract.producing(args.get(SAVE_AS_ARGUMENT).getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("fixture.create.trainRig", CREATE_CAPABILITY, "PrepareCreateTrainRigAction", Set.of(SAVE_AS_ARGUMENT),
+				Set.of(SAVE_AS_ARGUMENT), Set.of(), Set.of(),
+				args -> RegressionValueContract.producing(args.get(SAVE_AS_ARGUMENT).getAsString(), RegressionValueTypes.TRAIN_RIG)));
+		register(lazyCreateAction("fixture.create.placeTrainTank", STORAGE_CREATE_CAPABILITY, "PlaceCreateTrainTankAction",
+				Set.of(REF_ARGUMENT, SAVE_AS_ARGUMENT), Set.of(REF_ARGUMENT, SAVE_AS_ARGUMENT), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get(REF_ARGUMENT).getAsString(), RegressionValueTypes.TRAIN_RIG)
+						.and(RegressionValueContract.producing(args.get(SAVE_AS_ARGUMENT).getAsString(), RegressionValueTypes.TANK_RIG))));
+		register(lazyCreateAction("fixture.create.placeTrainDepot", CREATE_CAPABILITY, "PlaceCreateTrainDepotAction", Set.of(REF_ARGUMENT, ITEM_ARGUMENT),
+				Set.of(REF_ARGUMENT, ITEM_ARGUMENT), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get(REF_ARGUMENT).getAsString(), RegressionValueTypes.TRAIN_RIG)));
+		register(lazyCreateAction("create.assembleTrain", CREATE_CAPABILITY, "AssembleCreateTrainAction", Set.of(REF_ARGUMENT, SAVE_AS_ARGUMENT),
+				Set.of(REF_ARGUMENT, SAVE_AS_ARGUMENT), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get(REF_ARGUMENT).getAsString(), RegressionValueTypes.TRAIN_RIG)
+						.and(RegressionValueContract.producing(args.get(SAVE_AS_ARGUMENT).getAsString(), RegressionValueTypes.CARRIAGE))));
+		register(lazyCreateAction("create.bindTrainTank", STORAGE_CREATE_CAPABILITY, "BindCreateTrainTankAction",
+				Set.of(REF_ARGUMENT, TANK_ARGUMENT, SAVE_AS_ARGUMENT), Set.of(REF_ARGUMENT, TANK_ARGUMENT, SAVE_AS_ARGUMENT), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get(REF_ARGUMENT).getAsString(), RegressionValueTypes.CARRIAGE)
+						.and(RegressionValueContract.consuming(args.get(TANK_ARGUMENT).getAsString(), RegressionValueTypes.TANK_RIG))
+						.and(RegressionValueContract.producing(args.get(SAVE_AS_ARGUMENT).getAsString(), RegressionValueTypes.MOUNTED_TANK))));
 		register(lazyCreateAction("create.rotateTank", STORAGE_CREATE_CAPABILITY, "RotateCreateTankAction", Set.of("ref", "angle", "lift"), Set.of("ref"),
 				Set.of(), Set.of("angle", "lift"),
 				args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
 		register(lazyCreateAction("create.disassembleTank", STORAGE_CREATE_CAPABILITY, "DisassembleCreateTankAction", Set.of("ref"), Set.of("ref"), Set.of(),
 				Set.of(), args -> RegressionValueContract.consuming(args.get("ref").getAsString(), RegressionValueTypes.MOUNTED_TANK)));
+		register(lazyCreateAction("fixture.create.updateCarriageCargo", CREATE_CAPABILITY, "UpdateCarriageCargoAction",
+				Set.of(REF_ARGUMENT, "amount", ITEM_ARGUMENT), Set.of(REF_ARGUMENT, ITEM_ARGUMENT), Set.of("amount"), Set.of(),
+				args -> RegressionValueContract.consuming(args.get(REF_ARGUMENT).getAsString(), RegressionValueTypes.CARRIAGE)));
+		register(lazyCreateAction("assert.createCarriageDepot", CREATE_CAPABILITY, "AssertCreateCarriageDepotAction", Set.of(REF_ARGUMENT, ITEM_ARGUMENT),
+				Set.of(REF_ARGUMENT, ITEM_ARGUMENT), Set.of(), Set.of(),
+				args -> RegressionValueContract.consuming(args.get(REF_ARGUMENT).getAsString(), RegressionValueTypes.CARRIAGE)));
 		register(lazyCreateAction("assert.createTank", STORAGE_CREATE_CAPABILITY, "AssertCreateTankAction",
 				Set.of("ref", "segment", "height", "amount", "capacity", "upgrades", "owners", "totalCapacity", "menuAmount"), Set.of("ref"),
 				Set.of("height", "capacity", "owners", "totalCapacity"), Set.of("segment", "amount", "upgrades", "menuAmount"),
@@ -512,7 +539,7 @@ public final class RegressionActionRegistry {
 				"net.p3pp3rf1y.devclientautomation.regression.actions.TransferRecipeAction", (args, description) -> {
 					LazyOptionalRegressionAction.requireOnly(args, Set.of("recipeResourceID", "maxTransfer"), description);
 					LazyOptionalRegressionAction.requireString(args, "recipeResourceID", description);
-					if (!RECIPE_RESOURCE_LOCATION.matcher(args.get("recipeResourceID").getAsString()).matches())
+					if (!RESOURCE_LOCATION.matcher(args.get("recipeResourceID").getAsString()).matches())
 						throw new IllegalArgumentException("Argument recipeResourceID on " + description + " must be a resource location");
 					if (args.has("maxTransfer") && (!args.get("maxTransfer").isJsonPrimitive() || !args.getAsJsonPrimitive("maxTransfer").isBoolean()))
 						throw new IllegalArgumentException("Argument maxTransfer on " + description + " must be boolean");
@@ -534,6 +561,9 @@ public final class RegressionActionRegistry {
 						throw new IllegalArgumentException("A quarter-turn angle is required on " + description);
 					if (id.equals("assert.createTank") && (!args.has("segment") || !args.has("amount")))
 						throw new IllegalArgumentException("segment and amount are required on " + description);
+					if ((id.equals("fixture.create.updateCarriageCargo") || id.equals("assert.createCarriageDepot")
+							|| id.equals("fixture.create.placeTrainDepot")) && !RESOURCE_LOCATION.matcher(args.get(ITEM_ARGUMENT).getAsString()).matches())
+						throw new IllegalArgumentException("Argument item on " + description + " must be a resource location");
 					if (id.equals("assert.createTankPartition") && (!Set.of("assembled", "disassembled").contains(args.get("phase").getAsString())
 							|| args.has("angle") && !Set.of(0, 90, 180, 270).contains(args.get("angle").getAsInt())))
 						throw new IllegalArgumentException("Invalid partition phase or quarter turn");
@@ -566,7 +596,7 @@ public final class RegressionActionRegistry {
 
 	private static void requireCreateString(JsonObject args, String name, String description) {
 		LazyOptionalRegressionAction.requireString(args, name, description);
-		if (name.equals(REF_ARGUMENT) || name.equals(SAVE_AS_ARGUMENT)) {
+		if (name.equals(REF_ARGUMENT) || name.equals(SAVE_AS_ARGUMENT) || name.equals(TANK_ARGUMENT)) {
 			RegressionValueStore.requireName(args.get(name).getAsString());
 		}
 	}
