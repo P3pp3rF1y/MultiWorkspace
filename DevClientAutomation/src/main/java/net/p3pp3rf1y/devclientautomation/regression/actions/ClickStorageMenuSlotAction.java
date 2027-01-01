@@ -18,12 +18,13 @@ public final class ClickStorageMenuSlotAction extends TypedRegressionAction<Clic
 	private static final String UPGRADE_AREA = "upgrade";
 	private static final String EXTRA_AREA = "extra";
 	private static final String QUICK_MOVE_CLICK = "quickMove";
+	private static final String DOUBLE_CLICK = "doubleClick";
 
 	public record Arguments(String area, int slot, String click) {
 	}
 
 	public ClickStorageMenuSlotAction() {
-		super("menu.clickStorageSlot", "1", Set.of(CLIENT_CAPABILITY, "sophisticatedcore"));
+		super("menu.clickStorageSlot", "2", Set.of(CLIENT_CAPABILITY, "sophisticatedcore"));
 	}
 
 	@Override
@@ -31,7 +32,7 @@ public final class ClickStorageMenuSlotAction extends TypedRegressionAction<Clic
 		requireOnly(args, Set.of(AREA_ARGUMENT, SLOT_ARGUMENT, CLICK_ARGUMENT), description);
 		String area = requireString(args, AREA_ARGUMENT, description);
 		String click = requireString(args, CLICK_ARGUMENT, description);
-		if (!Set.of(STORAGE_AREA, PLAYER_AREA, UPGRADE_AREA, EXTRA_AREA).contains(area) || !Set.of("pickup", QUICK_MOVE_CLICK).contains(click)) {
+		if (!Set.of(STORAGE_AREA, PLAYER_AREA, UPGRADE_AREA, EXTRA_AREA).contains(area) || !Set.of("pickup", QUICK_MOVE_CLICK, DOUBLE_CLICK).contains(click)) {
 			throw new IllegalArgumentException("Unsupported storage menu area or click on " + description);
 		}
 		int slot = optionalNonNegativeInt(args, SLOT_ARGUMENT, 0, description);
@@ -64,10 +65,17 @@ public final class ClickStorageMenuSlotAction extends TypedRegressionAction<Clic
 				String slotBefore = menu.getSlot(slot).getItem().toString();
 				String cursorBefore = menu.getCarried().toString();
 				Slot target = menu.getSlot(slot);
-				VirtualInput.moveToSlot(screen, slot);
-				if (!VirtualInput.click(screen, screen.getGuiLeft() + target.x + 8, screen.getGuiTop() + target.y + 8, 0,
-						arguments.click().equals(QUICK_MOVE_CLICK) ? 1 : 0)) {
-					return fail("Storage slot click was not handled by the screen");
+				int clicks = arguments.click().equals(DOUBLE_CLICK) ? 2 : 1;
+				// Dispatch both full clicks in one tick, marking only the second press as a double-click.
+				for (int click = 1; click <= clicks; click++) {
+					if (context.minecraft().gui.screen() != screen || context.minecraft().player.containerMenu != menu || menu.getSlot(slot) != target) {
+						return failAssertion("Storage screen, menu or target slot changed before click " + click);
+					}
+					VirtualInput.moveToSlot(screen, slot);
+					if (!VirtualInput.click(screen, screen.getGuiLeft() + target.x + 8, screen.getGuiTop() + target.y + 8, 0,
+							arguments.click().equals(QUICK_MOVE_CLICK) ? 1 : 0, click == 2)) {
+						return fail("Storage slot click " + click + " was not handled by the screen");
+					}
 				}
 				observe(Map.of("menuId", menu.containerId, SLOT_ARGUMENT, slot, AREA_ARGUMENT, arguments.area(), "inventorySlot", arguments.slot(),
 						CLICK_ARGUMENT, arguments.click(), "slotBefore", slotBefore, "cursorBefore", cursorBefore),
