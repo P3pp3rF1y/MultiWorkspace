@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -68,6 +69,8 @@ class MenuClickActionBindingTest {
 				"{\"area\":\"storage\",\"click\":\"pickup\",\"extra\":1}"}) {
 			assertThrows(IllegalArgumentException.class, () -> RegressionActionTestSupport.bind(action, args));
 		}
-		RegressionActionTestSupport.assertMetadata(action, "menu.clickStorageSlot", Set.of("minecraft:client", "sophisticatedcore"));
+		assertEquals("menu.clickStorageSlot", action.metadata().id());
+		assertEquals("2", action.metadata().revision());
+		assertEquals(Set.of("minecraft:client", "sophisticatedcore"), action.metadata().dependencies());
 	}
 }
